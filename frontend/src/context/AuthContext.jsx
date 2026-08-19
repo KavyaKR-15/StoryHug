@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 
+const API_URL = import.meta.env.VITE_API_URL || 'https://storyhug.onrender.com';
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
@@ -13,7 +14,7 @@ export const AuthProvider = ({ children }) => {
 
   // Configure Axios Instance
   const api = axios.create({
-    baseURL: 'http://localhost:5000/api'
+    baseURL: `${API_URL}/api`
   });
 
   // Attach token to requests
