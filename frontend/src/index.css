@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Nunito:wght@300..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* OKLCH Color Coordinates */
+  --background-raw: 0.985 0.012 230;
+  --background: oklch(var(--background-raw));
+  
+  --primary-raw: 0.72 0.13 235;
+  --primary: oklch(var(--primary-raw));
+  --primary-light-raw: 0.78 0.11 235;
+  --primary-light: oklch(var(--primary-light-raw));
+  --primary-dark-raw: 0.66 0.15 235;
+  --primary-dark: oklch(var(--primary-dark-raw));
+  
+  --secondary-raw: 0.78 0.16 55;
+  --secondary: oklch(var(--secondary-raw));
+  --secondary-light-raw: 0.83 0.12 55;
+  --secondary-light: oklch(var(--secondary-light-raw));
+  --secondary-dark-raw: 0.72 0.19 55;
+  --secondary-dark: oklch(var(--secondary-dark-raw));
+  
+  --accent-raw: 0.78 0.12 300;
+  --accent: oklch(var(--accent-raw));
+  --accent-light-raw: 0.83 0.08 300;
+  --accent-light: oklch(var(--accent-light-raw));
+  --accent-dark-raw: 0.72 0.15 300;
+  --accent-dark: oklch(var(--accent-dark-raw));
+  
+  --rosePeach-raw: 0.82 0.12 45;
+  --rosePeach: oklch(var(--rosePeach-raw));
+  --rosePeach-light-raw: 0.88 0.08 45;
+  --rosePeach-light: oklch(var(--rosePeach-light-raw));
+  --rosePeach-dark-raw: 0.70 0.15 45;
+  --rosePeach-dark: oklch(var(--rosePeach-dark-raw));
+  
+  --muted-raw: 0.95 0.02 240;
+  --muted: oklch(var(--muted-raw));
+  --destructive-raw: 0.65 0.22 25;
+  --destructive: oklch(var(--destructive-raw));
+}
+
+@layer base {
+  body {
+    @apply bg-background text-slate-600 font-sans min-h-screen;
+  }
+  
+  ::selection {
+    background-color: oklch(0.72 0.13 235 / 0.2);
+    color: #1e293b;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-kids font-bold tracking-wide text-slate-800;
+  }
+}
+
+/* Glassmorphism navigation utility */
+.kids-glass-nav {
+  @apply bg-white/70 backdrop-blur-md sticky top-0 z-50;
+  border-bottom: 1px solid oklch(0.72 0.13 235 / 0.1);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.02);
+}
+
+/* Rounded 1rem Card-Hug panels with soft sky-blue shadows */
+.kids-card, .card-hug {
+  @apply bg-white transition-all duration-300 rounded-2xl;
+  border: 1px solid oklch(0.72 0.13 235 / 0.08);
+  box-shadow: 0 10px 25px -5px oklch(0.72 0.13 235 / 0.12);
+}
+
+.kids-card:hover, .card-hug:hover,
+.kids-card:focus-within, .card-hug:focus-within {
+  @apply -translate-y-1.5;
+  background-color: oklch(0.72 0.13 235 / 0.035);
+  border-color: oklch(0.72 0.13 235 / 0.25);
+  box-shadow: 0 20px 35px -8px oklch(0.72 0.13 235 / 0.22);
+  outline: none;
+}
+
+/* Sky & Storybook buttons */
+.kids-btn-primary {
+  @apply px-6 py-3 bg-primary hover:bg-primary-light text-white font-kids font-semibold rounded-full transition-all duration-200 shadow-sm hover:shadow-md active:translate-y-0.5 select-none text-center inline-block cursor-pointer;
+}
+
+.kids-btn-secondary {
+  @apply px-6 py-3 bg-secondary hover:bg-secondary-light text-white font-kids font-semibold rounded-full transition-all duration-200 shadow-sm hover:shadow-md active:translate-y-0.5 select-none text-center inline-block cursor-pointer;
+}
+
+.kids-btn-rose {
+  @apply px-6 py-3 bg-accent hover:bg-accent-light text-white font-kids font-semibold rounded-full transition-all duration-200 shadow-sm hover:shadow-md active:translate-y-0.5 select-none text-center inline-block cursor-pointer;
+}
+
+.kids-btn-outline {
+  @apply px-6 py-3 bg-white hover:bg-slate-50/50 text-slate-600 font-kids font-semibold border border-slate-200 rounded-full transition-all duration-200 shadow-sm hover:shadow-md active:translate-y-0.5 select-none text-center inline-block cursor-pointer;
+}
+
+/* Form input box */
+.kids-input {
+  @apply w-full px-5 py-3 border border-slate-200/80 rounded-xl bg-white text-slate-800 font-sans focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary-light focus:ring-opacity-10 placeholder:text-slate-400 transition-all;
+}
+
+.kids-input-with-icon {
+  padding-left: 3.25rem !important;
+}
+
+/* Responsive radial-gradient background blending sky blue, lavender, and sunset orange */
+.kids-clouds-pattern {
+  background-color: var(--background);
+  background-image: 
+    radial-gradient(circle at 15% 25%, oklch(0.72 0.13 235 / 0.15) 0%, transparent 55%),
+    radial-gradient(circle at 85% 20%, oklch(0.78 0.12 300 / 0.15) 0%, transparent 55%),
+    radial-gradient(circle at 50% 80%, oklch(0.78 0.16 55 / 0.10) 0%, transparent 55%);
+  background-attachment: fixed;
+}
+
+/* Soft Rainbow ribbon line using new coordinates */
+.kids-rainbow-bar {
+  background: linear-gradient(to right, oklch(0.72 0.13 235), oklch(0.78 0.12 300), oklch(0.78 0.16 55), oklch(0.72 0.13 235));
+  height: 5px;
+}
+
+/* Rounded pastel badge */
+.kids-badge {
+  @apply inline-block px-3 py-0.5 text-xs font-kids font-bold rounded-full border border-slate-100;
+}

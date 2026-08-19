@@ -1,0 +1,595 @@
+import React, { useEffect, useState } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { BookOpen, Calendar, User, Clock, AlertTriangle, CheckCircle, RotateCcw, XCircle, ChevronRight, MapPin, Phone } from 'lucide-react';
+
+const RentalManagement = () => {
+  const { api } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') || 'rentals';
+
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [rentals, setRentals] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [returnRequests, setReturnRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+
+  // Rejection modal state
+  const [rejectingRequest, setRejectingRequest] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [rentalsRes, ordersRes, returnsRes] = await Promise.all([
+        api.get('/rentals'),
+        api.get('/orders'),
+        api.get('/admin/returns')
+      ]);
+      setRentals(rentalsRes.data);
+      setOrders(ordersRes.data);
+      setReturnRequests(returnsRes.data);
+    } catch (err) {
+      console.error('Error fetching admin data', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Update tab state when search params change (e.g. from dashboard links)
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
+  const handleUpdateOrderStatus = async (orderId, newStatus) => {
+    if (!window.confirm(`Are you sure you want to update this order status to "${newStatus}"?`)) {
+      return;
+    }
+    setMessage('');
+    try {
+      const res = await api.put(`/orders/${orderId}/status`, { status: newStatus });
+      setMessage(res.data.message || `Order status updated successfully!`);
+      fetchData();
+      setTimeout(() => setMessage(''), 4500);
+    } catch (err) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Failed to update order status.');
+    }
+  };
+
+  const handleConfirmReturn = async (rentalId, bookTitle, readerName) => {
+    if (!window.confirm(`Confirm physical return of "${bookTitle}" from reader "${readerName}"?`)) {
+      return;
+    }
+    setMessage('');
+    try {
+      const res = await api.post(`/admin/returns/${rentalId}/confirm`);
+      setMessage(res.data.message || 'Book return confirmed and inventory updated!');
+      fetchData();
+      setTimeout(() => setMessage(''), 4500);
+    } catch (err) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Failed to confirm return.');
+    }
+  };
+
+  const handleRejectReturn = async () => {
+    if (!rejectionReason.trim()) {
+      alert('Please enter a rejection reason.');
+      return;
+    }
+    setMessage('');
+    try {
+      const res = await api.post(`/admin/returns/${rejectingRequest._id}/reject`, {
+        reason: rejectionReason
+      });
+      setMessage(res.data.message || 'Return request rejected.');
+      setRejectingRequest(null);
+      setRejectionReason('');
+      fetchData();
+      setTimeout(() => setMessage(''), 4500);
+    } catch (err) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Failed to reject return.');
+    }
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'N/A';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  return (
+    <div className="kids-clouds-pattern min-h-screen py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-8">
+        
+        {/* Title */}
+        <div className="text-left space-y-1">
+          <span className="kids-badge bg-rosePeach bg-opacity-25 text-slate-700">Rental Tracking</span>
+          <h1 className="text-3xl text-slate-800 font-kids">Order & Rental Management 📋</h1>
+          <p className="text-slate-400 font-semibold font-sans text-sm">
+            Process new reader orders, dispatch deliveries, and verify physical book returns.
+          </p>
+        </div>
+
+        {/* Success Alert */}
+        {message && (
+          <div className="bg-emerald-50 border border-emerald-250 text-emerald-800 px-4 py-3 rounded-2xl font-kids text-sm flex items-center gap-2 max-w-xl animate-bounce-slow shadow-xs">
+            <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
+            <span className="font-semibold font-sans">{message}</span>
+          </div>
+        )}
+
+        {/* Tab switcher */}
+        <div className="flex border-b border-slate-200 gap-4">
+          <button
+            onClick={() => { setActiveTab('rentals'); setSearchParams({ tab: 'rentals' }); }}
+            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all ${
+              activeTab === 'rentals'
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-slate-450 hover:text-slate-600'
+            }`}
+          >
+            All Rentals 📋
+          </button>
+          <button
+            onClick={() => { setActiveTab('orders'); setSearchParams({ tab: 'orders' }); }}
+            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all relative ${
+              activeTab === 'orders'
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-slate-450 hover:text-slate-600'
+            }`}
+          >
+            Order Processing 📦
+            {orders.filter(o => o.status === 'ORDER_PLACED').length > 0 && (
+              <span className="ml-1 bg-amber-500 text-white rounded-full text-[10px] w-4.5 h-4.5 inline-flex items-center justify-center font-bold font-sans animate-pulse">
+                {orders.filter(o => o.status === 'ORDER_PLACED').length}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => { setActiveTab('returns'); setSearchParams({ tab: 'returns' }); }}
+            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all relative ${
+              activeTab === 'returns'
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-slate-450 hover:text-slate-600'
+            }`}
+          >
+            Return Requests ⏳
+            {returnRequests.length > 0 && (
+              <span className="ml-1 bg-red-500 text-white rounded-full text-[10px] w-4.5 h-4.5 inline-flex items-center justify-center font-bold font-sans animate-pulse">
+                {returnRequests.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* View Loading state */}
+        {loading ? (
+          <div className="text-center py-20">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-primary mx-auto"></div>
+            <p className="font-kids text-lg text-slate-400 mt-4">Retrieving library logs... ⏰</p>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            
+            {/* TABS CONTENT */}
+
+            {/* TAB 1: RENTALS LIST */}
+            {activeTab === 'rentals' && (
+              rentals.length === 0 ? (
+                <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
+                  <span className="text-5xl">🫙</span>
+                  <h3 className="text-2xl text-slate-800 font-kids">No rentals logged</h3>
+                  <p className="text-slate-400 font-semibold font-sans text-sm">No book checkout records in the database.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {rentals.map((rental) => {
+                    const student = rental.userId || {};
+                    const book = rental.bookId || {};
+                    const today = new Date();
+                    const due = new Date(rental.dueDate);
+                    const isOverdue = rental.status === 'Active' && due < today;
+
+                    return (
+                      <div key={rental._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-4 relative overflow-hidden border border-slate-100">
+                        <div className={`absolute top-0 left-0 right-0 h-1.5 ${
+                          rental.status === 'Returned' 
+                            ? 'bg-emerald-400' 
+                            : isOverdue 
+                              ? 'bg-red-400 animate-pulse' 
+                              : 'bg-primary'
+                        }`}></div>
+
+                        <div className="space-y-4">
+                          <div className="flex justify-between items-start border-b border-slate-100 pb-2">
+                            <div>
+                              <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Reader (Student)</span>
+                              <h3 className="font-kids text-lg text-slate-850 leading-snug">{student.name || 'Deleted User'}</h3>
+                              <p className="text-slate-400 font-semibold font-sans text-xs flex items-center gap-1 mt-0.5">
+                                <Phone className="w-3 h-3 text-slate-350" /> {student.phone || 'N/A'}
+                              </p>
+                            </div>
+                            <span className={`kids-badge text-xxs font-bold px-2.5 py-0.5 ${
+                              rental.status === 'Returned'
+                                ? 'bg-emerald-50 border-emerald-250 text-emerald-800'
+                                : isOverdue
+                                  ? 'bg-red-50 border-red-200 text-red-750 animate-pulse'
+                                  : 'bg-primary bg-opacity-10 border-primary-light text-primary-dark'
+                            }`}>
+                              {rental.status === 'Returned' ? '🟢 Returned' : isOverdue ? '⏰ Overdue' : '🔵 Active'}
+                            </span>
+                          </div>
+
+                          <div className="flex gap-3 items-center">
+                            <div className="p-2 rounded-xl border border-slate-200 bg-kidsWarm shadow-xs">
+                              <BookOpen className="w-5 h-5 text-primary" />
+                            </div>
+                            <div>
+                              <span className="text-slate-450 text-xxs font-bold uppercase font-kids">Book Title</span>
+                              <h4 className="font-kids text-base text-slate-800 line-clamp-1 leading-tight">{book.title || 'Deleted Book'}</h4>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-100 pt-2 font-sans font-semibold text-xs text-slate-400">
+                            <div>
+                              <span className="block text-slate-400 text-xxs uppercase font-kids">Borrow Date</span>
+                              <span className="text-slate-700">{formatDate(rental.borrowDate)}</span>
+                            </div>
+                            <div>
+                              <span className="block text-slate-400 text-xxs uppercase font-kids">Due Date</span>
+                              <span className="text-slate-700">{formatDate(rental.dueDate)}</span>
+                            </div>
+                            {rental.status === 'Returned' && (
+                              <div className="col-span-2">
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Return Date</span>
+                                <span className="text-emerald-600 font-bold">{formatDate(rental.returnDate)}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {rental.returnStatus === 'RETURN_REQUESTED' && (
+                          <div className="border-t border-slate-100 pt-3 flex justify-between items-center bg-indigo-50/20 p-2.5 rounded-2xl border border-indigo-100">
+                            <span className="text-xs text-indigo-700 font-kids font-bold">⌛ Return Awaiting Physical Receipt</span>
+                            <button
+                              onClick={() => handleConfirmReturn(rental._id, book.title, student.name)}
+                              className="kids-btn-primary px-3 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-450"
+                            >
+                              Confirm Return
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {/* TAB 2: ORDER PROCESSING */}
+            {activeTab === 'orders' && (
+              orders.length === 0 ? (
+                <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
+                  <span className="text-5xl">🫙</span>
+                  <h3 className="text-2xl text-slate-800 font-kids">No orders placed</h3>
+                  <p className="text-slate-400 font-semibold font-sans text-sm">No book orders have been logged yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {orders.map((order) => (
+                    <div key={order._id} className="kids-card bg-white p-6 text-left border border-slate-100 flex flex-col md:flex-row md:items-stretch gap-6 relative overflow-hidden">
+                      <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-primary"></div>
+                      
+                      {/* Left Info Column */}
+                      <div className="flex-grow space-y-4 md:w-3/5">
+                        <div className="flex flex-col sm:flex-row justify-between items-start gap-2 border-b border-slate-100 pb-3">
+                          <div>
+                            <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Order Reference</span>
+                            <h3 className="font-kids text-xl text-slate-850 font-bold">{order.orderId}</h3>
+                            <p className="text-slate-400 font-semibold font-sans text-xs">
+                              Placed: {formatDate(order.orderDate)}
+                            </p>
+                          </div>
+                          
+                          <span className={`kids-badge text-xxs font-bold px-2.5 py-0.5 shrink-0 ${
+                            order.status === 'ORDER_PLACED'
+                              ? 'bg-blue-50 border-blue-200 text-blue-700'
+                              : order.status === 'ORDER_CONFIRMED'
+                                ? 'bg-purple-50 border-purple-200 text-purple-700'
+                                : order.status === 'OUT_FOR_DELIVERY'
+                                  ? 'bg-amber-50 border-amber-250 text-amber-700'
+                                  : order.status === 'DELIVERED'
+                                    ? 'bg-emerald-50 border-emerald-250 text-emerald-700'
+                                    : order.status === 'BORROWED_ACTIVE'
+                                      ? 'bg-emerald-50 border-emerald-250 text-emerald-800'
+                                      : 'bg-slate-50 border-slate-200 text-slate-400'
+                          }`}>
+                            {order.status === 'ORDER_PLACED' && 'Waiting for Book Delivery'}
+                            {order.status === 'ORDER_CONFIRMED' && 'Order Confirmed / Processing'}
+                            {order.status === 'OUT_FOR_DELIVERY' && 'Out For Delivery'}
+                            {order.status === 'DELIVERED' && 'Delivered (Awaiting Receipt Confirmation)'}
+                            {order.status === 'BORROWED_ACTIVE' && 'Borrowing Active'}
+                            {order.status === 'RETURNED' && 'Returned'}
+                            {order.status === 'CANCELLED' && 'Cancelled'}
+                          </span>
+                        </div>
+
+                        {/* Reader details */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 font-sans font-semibold text-xs text-slate-400">
+                          <div>
+                            <span className="block text-slate-400 text-xxs uppercase font-kids">Reader Name</span>
+                            <span className="text-slate-700 font-bold">{order.readerName}</span>
+                          </div>
+                          <div>
+                            <span className="block text-slate-400 text-xxs uppercase font-kids">Contact details</span>
+                            <span className="text-slate-750 flex items-center gap-1 mt-0.5">
+                              <Phone className="w-3 h-3 text-slate-350" /> {order.readerContact}
+                            </span>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <span className="block text-slate-400 text-xxs uppercase font-kids">Delivery Address</span>
+                            <span className="text-slate-650 flex items-start gap-1 mt-0.5 leading-relaxed">
+                              <MapPin className="w-3.5 h-3.5 text-slate-350 shrink-0 mt-0.5" />
+                              {order.deliveryAddress}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Books details */}
+                        <div className="space-y-2">
+                          <span className="text-slate-450 text-xxs font-bold uppercase font-kids">Selected Books ({order.books.length})</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {order.books.map((b) => (
+                              <div key={b._id} className="text-xs font-semibold text-slate-750 bg-slate-50 p-2.5 rounded-xl border border-slate-100/50 flex justify-between items-center">
+                                <span className="truncate max-w-[150px]">📖 {b.title}</span>
+                                <span className="text-[10px] text-slate-400 font-bold">Qty: {b.quantity}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right Action Column */}
+                      <div className="md:w-2/5 border-t md:border-t-0 md:border-l border-slate-100 pt-4 md:pt-0 md:pl-6 flex flex-col justify-center space-y-3">
+                        <span className="text-slate-400 text-xxs font-bold uppercase font-kids text-center md:text-left">Order Lifecycle Action</span>
+                        
+                        {order.status === 'ORDER_PLACED' && (
+                          <div className="flex flex-col gap-2 w-full">
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'ORDER_CONFIRMED')}
+                              className="kids-btn-primary py-2.5 bg-primary hover:bg-primary-light font-kids text-xs"
+                            >
+                              Confirm Order ✅
+                            </button>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'CANCELLED')}
+                              className="kids-btn-outline py-2 border border-red-200 text-red-500 hover:bg-red-50 font-kids text-xs"
+                            >
+                              Cancel Order ❌
+                            </button>
+                          </div>
+                        )}
+
+                        {order.status === 'ORDER_CONFIRMED' && (
+                          <div className="flex flex-col gap-2 w-full">
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'OUT_FOR_DELIVERY')}
+                              className="kids-btn-primary py-2.5 bg-amber-500 hover:bg-amber-450 font-kids text-xs text-white"
+                            >
+                              Out For Delivery 🚚
+                            </button>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'CANCELLED')}
+                              className="kids-btn-outline py-2 border border-red-200 text-red-500 hover:bg-red-50 font-kids text-xs"
+                            >
+                              Cancel Order ❌
+                            </button>
+                          </div>
+                        )}
+
+                        {order.status === 'OUT_FOR_DELIVERY' && (
+                          <div className="flex flex-col gap-2 w-full">
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'DELIVERED')}
+                              className="kids-btn-primary py-2.5 bg-emerald-500 hover:bg-emerald-450 font-kids text-xs text-white animate-pulse"
+                            >
+                              Mark Delivered 📦
+                            </button>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'CANCELLED')}
+                              className="kids-btn-outline py-2 border border-red-200 text-red-500 hover:bg-red-50 font-kids text-xs"
+                            >
+                              Cancel Order ❌
+                            </button>
+                          </div>
+                        )}
+
+                        {order.status === 'DELIVERED' && (
+                          <div className="text-center md:text-left bg-indigo-50/50 border border-indigo-100 p-4 rounded-2xl text-xs font-semibold text-indigo-700 leading-relaxed font-sans">
+                            ⌛ Delivered! Waiting for the reader to click "I Received My Books" to activate borrowing.
+                          </div>
+                        )}
+
+                        {order.status === 'BORROWED_ACTIVE' && (
+                          <div className="text-center md:text-left bg-emerald-50 border border-emerald-100 p-4 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
+                            🟢 Borrowing Active!<br />
+                            Start: {formatDate(order.borrowingStartDate)}<br />
+                            Due: {formatDate(order.borrowingEndDate)}
+                          </div>
+                        )}
+
+                        {['RETURNED', 'CANCELLED'].includes(order.status) && (
+                          <div className="text-center md:text-left bg-slate-50 border border-slate-100 p-4 rounded-2xl text-xs font-semibold text-slate-450 font-sans">
+                            No action required. Order is closed.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+
+            {/* TAB 3: RETURN REQUESTS */}
+            {activeTab === 'returns' && (
+              returnRequests.length === 0 ? (
+                <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
+                  <span className="text-5xl">🫙</span>
+                  <h3 className="text-2xl text-slate-800 font-kids">No return requests</h3>
+                  <p className="text-slate-400 font-semibold font-sans text-sm">There are no pending book return requests.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {returnRequests.map((rental) => {
+                    const student = rental.userId || {};
+                    const book = rental.bookId || {};
+                    const order = rental.orderId || {};
+
+                    return (
+                      <div key={rental._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-4 relative overflow-hidden border border-slate-100">
+                        <div className="absolute top-0 left-0 right-0 h-1.5 bg-indigo-500 animate-pulse"></div>
+
+                        <div className="space-y-4 flex-grow">
+                          <div className="flex justify-between items-start border-b border-slate-100 pb-2 gap-2">
+                            <div>
+                              <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Request Reference</span>
+                              <h3 className="font-kids text-base text-slate-850 font-bold truncate max-w-[180px]">{rental._id}</h3>
+                              <p className="text-slate-400 font-semibold font-sans text-[10px] mt-0.5">
+                                Requested: {formatDate(rental.returnRequestedDate)}
+                              </p>
+                            </div>
+                            <span className="kids-badge text-xxs font-bold px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-800 animate-pulse shrink-0">
+                              Return Requested
+                            </span>
+                          </div>
+
+                          {/* Reader and Book details */}
+                          <div className="space-y-3 font-sans font-semibold text-xs text-slate-500">
+                            <div className="flex gap-2.5 items-start">
+                              <User className="w-4 h-4 text-slate-350 shrink-0 mt-0.5" />
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Reader</span>
+                                <span className="text-slate-800 font-bold">{student.name || 'Unknown Reader'}</span>
+                                <span className="block text-[10px] text-slate-400 mt-0.5">Class: {student.standard || 'N/A'}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2.5 items-start">
+                              <BookOpen className="w-4 h-4 text-slate-350 shrink-0 mt-0.5" />
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Book (ID: {book._id})</span>
+                                <span className="text-slate-800 font-bold line-clamp-1">{book.title || 'Unknown Book'}</span>
+                                <span className="block text-[10px] text-slate-400 mt-0.5">Author: {book.author || 'N/A'}</span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 font-sans font-semibold text-[10px] text-slate-400">
+                              <div>
+                                <span className="block text-slate-400 uppercase font-kids">Borrow Date</span>
+                                <span className="text-slate-700">{formatDate(rental.borrowDate)}</span>
+                              </div>
+                              <div>
+                                <span className="block text-slate-400 uppercase font-kids">Due Date</span>
+                                <span className="text-slate-700">{formatDate(rental.dueDate)}</span>
+                              </div>
+                              {order.orderId && (
+                                <div className="col-span-2">
+                                  <span className="block text-slate-400 uppercase font-kids">Parent Order</span>
+                                  <span className="text-slate-700 font-bold">{order.orderId}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Return actions buttons */}
+                        <div className="border-t border-slate-100 pt-3 flex gap-2">
+                          <button
+                            onClick={() => handleConfirmReturn(rental._id, book.title, student.name)}
+                            className="kids-btn-primary flex-1 py-2 bg-emerald-500 hover:bg-emerald-450 text-white font-kids text-xs"
+                          >
+                            Confirm Return
+                          </button>
+                          <button
+                            onClick={() => setRejectingRequest(rental)}
+                            className="kids-btn-outline flex-1 py-2 border border-red-200 text-red-500 hover:bg-red-50 font-kids text-xs"
+                          >
+                            Reject Return
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+          </div>
+        )}
+
+        {/* Rejection Reason Modal */}
+        {rejectingRequest && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in animate-duration-300">
+            <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full border border-slate-100 shadow-2xl relative flex flex-col space-y-4 text-left">
+              <h3 className="text-xl text-slate-805 font-kids border-b border-slate-100 pb-2">
+                Reject Return Request ❌
+              </h3>
+              
+              <p className="text-slate-500 font-semibold font-sans text-xs leading-relaxed">
+                Provide a reason explaining why the book return request for "{rejectingRequest.bookId?.title}" is being rejected. The reader will receive a notification.
+              </p>
+
+              <div className="space-y-1">
+                <label className="block font-kids text-slate-700 font-bold text-xs">
+                  Rejection Reason
+                </label>
+                <textarea
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  className="kids-input h-20 text-xs font-semibold py-2 px-3 leading-relaxed"
+                  placeholder="Enter detailed rejection reason (e.g. book damaged, incorrect book returned)..."
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  onClick={handleRejectReturn}
+                  className="kids-btn-primary flex-1 py-2.5 bg-red-500 hover:bg-red-450 text-white font-kids text-xs"
+                >
+                  Submit Rejection
+                </button>
+                <button
+                  onClick={() => {
+                    setRejectingRequest(null);
+                    setRejectionReason('');
+                  }}
+                  className="kids-btn-outline flex-1 py-2.5 border border-slate-200 text-slate-500 font-kids text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+};
+
+export default RentalManagement;
