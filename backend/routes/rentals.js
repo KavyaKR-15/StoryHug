@@ -3,6 +3,7 @@ const router = express.Router();
 const Rental = require('../models/Rental');
 const Book = require('../models/Book');
 const History = require('../models/History');
+const User = require('../models/User');
 const Notification = require('../models/Notification');
 const Order = require('../models/Order');
 const { protect, isAdmin } = require('../middleware/auth');
@@ -21,9 +22,13 @@ router.post('/borrow/:bookId', protect, async (req, res) => {
       status: 'Active'
     });
 
-    if (activeRentalsCount >= 5) {
+    const user = await User.findById(userId);
+    const plan = user?.plan || '₹250 Plan';
+    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹400 Plan' ? 10 : 5));
+
+    if (activeRentalsCount >= planLimit) {
       return res.status(400).json({
-        message: 'Package limit reached. You can borrow up to 5 books at a time under the ₹250 plan.'
+        message: `Package limit reached. You can borrow up to ${planLimit} books at a time under the ${plan}.`
       });
     }
 

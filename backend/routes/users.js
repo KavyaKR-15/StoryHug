@@ -32,6 +32,7 @@ router.get('/users', protect, isAdmin, async (req, res) => {
           address: user.address,
           school: user.school,
           standard: user.standard,
+          plan: user.plan || '₹250 Plan',
           createdAt: user.createdAt,
           borrowedBooks: activeRentals.map((r) => r.bookId ? r.bookId.title : 'Unknown Book')
         };
@@ -144,6 +145,48 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error calculating dashboard statistics.' });
+  }
+});
+
+// @route   DELETE /users/:id
+// @desc    Delete a user (Admin only)
+// @access  Private/Admin
+router.delete('/users/:id', protect, isAdmin, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+    
+    // Clean up user's active rentals and order records if needed, or simply delete user
+    // We will delete the user document
+    await User.findByIdAndDelete(req.params.id);
+    res.json({ message: 'User removed successfully.' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error removing user.' });
+  }
+});
+
+// @route   PUT /users/:id/plan
+// @desc    Update user plan (Admin only)
+// @access  Private/Admin
+router.put('/users/:id/plan', protect, isAdmin, async (req, res) => {
+  try {
+    const { plan } = req.body;
+    if (!plan) {
+      return res.status(400).json({ message: 'Plan is required.' });
+    }
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+    user.plan = plan;
+    await user.save();
+    res.json({ message: 'User plan updated successfully.', user });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error updating user plan.' });
   }
 });
 

@@ -5,6 +5,7 @@ const Book = require('../models/Book');
 const Rental = require('../models/Rental');
 const History = require('../models/History');
 const Notification = require('../models/Notification');
+const User = require('../models/User');
 const { protect, isAdmin } = require('../middleware/auth');
 
 // Format date helper
@@ -23,18 +24,30 @@ router.post('/orders', protect, async (req, res) => {
   try {
     const { bookIds, deliveryAddress, rentalDuration = 30 } = req.body;
 
+    // Fetch user and plan details
+    const user = await User.findById(req.user._id);
+    const plan = user?.plan || '₹250 Plan';
+    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹400 Plan' ? 10 : 5));
+    const planPrices = {
+      '₹100 Plan': 100,
+      '₹150 Plan': 150,
+      '₹250 Plan': 250,
+      '₹400 Plan': 400
+    };
+    const totalAmount = planPrices[plan] || 250;
+
     // 1. Validation
     if (!bookIds || !Array.isArray(bookIds) || bookIds.length === 0) {
       return res.status(400).json({ message: 'Please select at least one book to order.' });
     }
-    if (bookIds.length > 5) {
-      return res.status(400).json({ message: 'You can order up to 5 books at a time.' });
+    if (bookIds.length > planLimit) {
+      return res.status(400).json({ message: `You can order up to ${planLimit} books at a time under the ${plan}.` });
     }
     if (!deliveryAddress) {
       return res.status(400).json({ message: 'Delivery address is required.' });
     }
 
-    // 2. Check user active borrows limit (Active rentals + pending orders combined <= 5)
+    // 2. Check user active borrows limit (Active rentals + pending orders combined <= planLimit)
     const activeRentalsCount = await Rental.countDocuments({
       userId: req.user._id,
       status: 'Active'
@@ -50,9 +63,9 @@ router.post('/orders', protect, async (req, res) => {
       pendingBooksCount += o.books.length;
     });
 
-    if (activeRentalsCount + pendingBooksCount + bookIds.length > 5) {
+    if (activeRentalsCount + pendingBooksCount + bookIds.length > planLimit) {
       return res.status(400).json({
-        message: `Package limit reached. You have ${activeRentalsCount} active rentals and ${pendingBooksCount} books in pending orders. You cannot exceed 5 books total under the ₹250 flat plan.`
+        message: `Package limit reached. You have ${activeRentalsCount} active rentals and ${pendingBooksCount} books in pending orders. You cannot exceed ${planLimit} books total under the ${plan}.`
       });
     }
 
@@ -88,7 +101,7 @@ router.post('/orders', protect, async (req, res) => {
         image: b.image,
         quantity: 1
       })),
-      totalAmount: 250, // Flat plan pricing
+      totalAmount, // Plan pricing
       rentalDuration,
       deliveryAddress,
       status: 'ORDER_PLACED'
@@ -103,7 +116,7 @@ router.post('/orders', protect, async (req, res) => {
 * Reader: ${req.user.name}
 * Books: ${books.length}
 * Rental Duration: ${rentalDuration} days
-* Total: ₹250
+* Total: ₹${totalAmount}
 * Order Date: ${formattedDate}
 * Status: Order Placed`;
 
@@ -347,7 +360,7 @@ router.post('/orders/:id/confirm-receipt', protect, async (req, res) => {
         userId: order.userId,
         bookId: item.bookId,
         orderId: order._id,
-        packageAmount: 250,
+        packageAmount: order.totalAmount || 250,
         numberOfBooks: 1,
         borrowDate: now,
         dueDate: dueDate,

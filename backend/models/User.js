@@ -42,6 +42,11 @@ const UserSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user'
   },
+  plan: {
+    type: String,
+    enum: ['₹100 Plan', '₹150 Plan', '₹250 Plan', '₹400 Plan'],
+    default: '₹250 Plan'
+  },
   createdAt: {
     type: Date,
     default: Date.now

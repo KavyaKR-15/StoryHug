@@ -245,7 +245,7 @@ const Register = () => {
               disabled={loading}
               className="kids-btn-secondary w-full py-4 text-xl bg-secondary hover:bg-secondary-light text-white"
             >
-              {loading ? 'Creating Account... ⏰' : 'Sign Up & Pay ₹250 flat 🎁'}
+              {loading ? 'Creating Account... ⏰' : 'Sign Up 🎁'}
             </button>
 
             <p className="text-center font-sans font-semibold text-slate-400 text-sm">

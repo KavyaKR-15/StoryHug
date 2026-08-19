@@ -270,7 +270,7 @@ const AvailableBooks = () => {
                     <img
                       src={book.image}
                       alt={book.title}
-                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                      className="w-full h-full object-contain p-2 transition-transform duration-300 hover:scale-105"
                       onError={(e) => { e.target.onerror = null; e.target.src = ''; }}
                     />
                   ) : (
