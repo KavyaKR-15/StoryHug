@@ -102,9 +102,25 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
     // 🔒 Borrowed Books (count of active rentals)
     const borrowedBooks = await Rental.countDocuments({ status: 'Active' });
     
+    // Find unique user IDs that have at least one rental record
+    const distinctUserIds = await Rental.distinct('userId');
+    // Find all users who are in this list and have role: 'user'
+    const borrowingUsers = await User.find({ _id: { $in: distinctUserIds }, role: 'user' });
+    const subscribedUsers = borrowingUsers.length;
+
     // 💰 Total Revenue
-    // Since each user registers and pays ₹250 flat for the package
-    const totalRevenue = totalUsers * 250;
+    // Sum of subscription plan price of only the users who have borrowed books
+    const planPrices = {
+      '₹100 Plan': 100,
+      '₹150 Plan': 150,
+      '₹250 Plan': 250,
+      '₹400 Plan': 400
+    };
+    let totalRevenue = 0;
+    borrowingUsers.forEach(u => {
+      const price = planPrices[u.plan] || 250;
+      totalRevenue += price;
+    });
     
     // ⏰ Due Soon (Active rentals where dueDate is within the next 5 days)
     const now = new Date();
@@ -127,6 +143,7 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
     res.json({
       totalBooks,
       totalUsers,
+      subscribedUsers,
       availableBooks,
       borrowedBooks,
       totalRevenue,
@@ -177,12 +194,14 @@ router.put('/users/:id/plan', protect, isAdmin, async (req, res) => {
     if (!plan) {
       return res.status(400).json({ message: 'Plan is required.' });
     }
-    const user = await User.findById(req.params.id);
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { plan },
+      { new: true, runValidators: true }
+    );
     if (!user) {
       return res.status(404).json({ message: 'User not found.' });
     }
-    user.plan = plan;
-    await user.save();
     res.json({ message: 'User plan updated successfully.', user });
   } catch (error) {
     console.error(error);

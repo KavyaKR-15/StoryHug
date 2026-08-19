@@ -76,10 +76,18 @@ router.post('/borrow/:bookId', protect, async (req, res) => {
     dueDate.setDate(borrowDate.getDate() + 30);
 
     // 5. Create Rental record
+    const planPrices = {
+      '₹100 Plan': 100,
+      '₹150 Plan': 150,
+      '₹250 Plan': 250,
+      '₹400 Plan': 400
+    };
+    const packageAmount = planPrices[plan] || 250;
+
     const rental = new Rental({
       userId,
       bookId,
-      packageAmount: 250,
+      packageAmount,
       numberOfBooks: 1, // Borrowing 1 book in this transaction
       borrowDate,
       dueDate,

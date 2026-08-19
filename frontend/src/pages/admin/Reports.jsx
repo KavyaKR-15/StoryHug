@@ -67,7 +67,7 @@ const Reports = () => {
                 <div className="space-y-3 font-sans font-semibold text-slate-500 text-xs">
                   <div className="flex justify-between">
                     <span>Total Subscribed Users</span>
-                    <span className="text-slate-800 font-bold">{stats?.totalUsers} readers</span>
+                    <span className="text-slate-800 font-bold">{stats?.subscribedUsers || 0} readers</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Package Pricing Plan</span>
