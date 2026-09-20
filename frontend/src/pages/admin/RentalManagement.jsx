@@ -15,6 +15,7 @@ const RentalManagement = () => {
   const [returnRequests, setReturnRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [editingOrderDates, setEditingOrderDates] = useState({});
 
   // Rejection modal state
   const [rejectingRequest, setRejectingRequest] = useState(null);
@@ -111,6 +112,75 @@ const RentalManagement = () => {
       month: 'short',
       year: 'numeric'
     });
+  };
+
+  const toInputDate = (dateVal) => {
+    if (!dateVal) return '';
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return '';
+    return d.toISOString().split('T')[0];
+  };
+
+  const getFallbackStartDate = (order) => {
+    return order.borrowingStartDate || order.receivedAt || order.orderDate || new Date();
+  };
+
+  const getFallbackDueDate = (order) => {
+    if (order.borrowingEndDate) return order.borrowingEndDate;
+    const start = new Date(getFallbackStartDate(order));
+    return new Date(start.getTime() + (order.rentalDuration || 30) * 86400000);
+  };
+
+  const handleStartEditDates = (order) => {
+    const start = getFallbackStartDate(order);
+    const due = getFallbackDueDate(order);
+    setEditingOrderDates(prev => ({
+      ...prev,
+      [order._id]: {
+        start: toInputDate(start),
+        due: toInputDate(due)
+      }
+    }));
+  };
+
+  const handleDateChange = (orderId, field, value) => {
+    setEditingOrderDates(prev => ({
+      ...prev,
+      [orderId]: {
+        ...prev[orderId],
+        [field]: value
+      }
+    }));
+  };
+
+  const handleCancelEditDates = (orderId) => {
+    setEditingOrderDates(prev => {
+      const copy = { ...prev };
+      delete copy[orderId];
+      return copy;
+    });
+  };
+
+  const handleSaveDates = async (orderId) => {
+    const current = editingOrderDates[orderId];
+    if (!current?.start || !current?.due) {
+      alert('Please enter both Start Date and Due Date.');
+      return;
+    }
+    setMessage('');
+    try {
+      const res = await api.put(`/orders/${orderId}/dates`, {
+        borrowingStartDate: current.start,
+        borrowingEndDate: current.due
+      });
+      setMessage(res.data.message || 'Start and Due dates updated successfully!');
+      handleCancelEditDates(orderId);
+      fetchData();
+      setTimeout(() => setMessage(''), 4500);
+    } catch (err) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Failed to update dates.');
+    }
   };
 
   return (
@@ -397,6 +467,18 @@ const RentalManagement = () => {
                               {order.deliveryAddress}
                             </span>
                           </div>
+                          {['DELIVERED', 'BORROWED_ACTIVE'].includes(order.status) && (
+                            <div className="sm:col-span-2 grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Start Date</span>
+                                <span className="text-emerald-700 font-bold">{formatDate(getFallbackStartDate(order))}</span>
+                              </div>
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Due Date</span>
+                                <span className="text-emerald-700 font-bold">{formatDate(getFallbackDueDate(order))}</span>
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         {/* Books details */}
@@ -470,11 +552,65 @@ const RentalManagement = () => {
 
                         {order.status === 'DELIVERED' && (
                           <div className="flex flex-col gap-2 w-full">
-                            <div className="text-center md:text-left bg-emerald-50 border border-emerald-150 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
-                              <span className="font-kids font-bold text-emerald-900 block mb-1">🟢 Delivered & In Reading</span>
-                              <span>Start: {formatDate(order.borrowingStartDate || order.receivedAt)}</span><br />
-                              <span>Due: {formatDate(order.borrowingEndDate)}</span>
+                            <div className="text-left bg-emerald-50 border border-emerald-150 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans shadow-2xs">
+                              <div className="flex justify-between items-start mb-1.5">
+                                <span className="font-kids font-bold text-emerald-900 flex items-center gap-1">
+                                  🟢 Delivered & In Reading
+                                </span>
+                                {!editingOrderDates[order._id] && (
+                                  <button
+                                    onClick={() => handleStartEditDates(order)}
+                                    className="text-[11px] text-emerald-700 hover:text-emerald-900 underline font-kids font-bold flex items-center gap-1 shrink-0 ml-2"
+                                  >
+                                    <Calendar className="w-3 h-3" />
+                                    Edit Dates
+                                  </button>
+                                )}
+                              </div>
+
+                              {editingOrderDates[order._id] ? (
+                                <div className="space-y-2 pt-1 border-t border-emerald-200/60 mt-1.5">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-emerald-900 uppercase font-kids">Start Date</label>
+                                    <input
+                                      type="date"
+                                      value={editingOrderDates[order._id].start}
+                                      onChange={(e) => handleDateChange(order._id, 'start', e.target.value)}
+                                      className="w-full mt-0.5 px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-emerald-900 uppercase font-kids">Due Date</label>
+                                    <input
+                                      type="date"
+                                      value={editingOrderDates[order._id].due}
+                                      onChange={(e) => handleDateChange(order._id, 'due', e.target.value)}
+                                      className="w-full mt-0.5 px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+                                  </div>
+                                  <div className="flex gap-2 pt-1">
+                                    <button
+                                      onClick={() => handleSaveDates(order._id)}
+                                      className="kids-btn-primary flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-kids text-[11px]"
+                                    >
+                                      Save Dates
+                                    </button>
+                                    <button
+                                      onClick={() => handleCancelEditDates(order._id)}
+                                      className="kids-btn-outline flex-1 py-1.5 border border-slate-300 text-slate-600 font-kids text-[11px]"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-0.5 text-slate-700">
+                                  <div><strong>Start:</strong> {formatDate(getFallbackStartDate(order))}</div>
+                                  <div><strong>Due:</strong> {formatDate(getFallbackDueDate(order))}</div>
+                                </div>
+                              )}
                             </div>
+
                             <button
                               onClick={() => handleUpdateOrderStatus(order._id, 'RETURNED')}
                               className="kids-btn-primary py-2.5 bg-emerald-600 hover:bg-emerald-550 font-kids text-xs text-white flex items-center justify-center gap-1.5 shadow-xs"
@@ -493,11 +629,63 @@ const RentalManagement = () => {
 
                         {order.status === 'BORROWED_ACTIVE' && (
                           <div className="flex flex-col gap-2 w-full">
-                            <div className="text-center md:text-left bg-emerald-50 border border-emerald-100 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
-                              <span className="font-kids font-bold text-emerald-900 block mb-1">🟢 Borrowing Active!</span>
-                              <span>Start: {formatDate(order.borrowingStartDate)}</span><br />
-                              <span>Due: {formatDate(order.borrowingEndDate)}</span>
+                            <div className="text-left bg-emerald-50 border border-emerald-100 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans shadow-2xs">
+                              <div className="flex justify-between items-start mb-1.5">
+                                <span className="font-kids font-bold text-emerald-900 block mb-1">🟢 Borrowing Active!</span>
+                                {!editingOrderDates[order._id] && (
+                                  <button
+                                    onClick={() => handleStartEditDates(order)}
+                                    className="text-[11px] text-emerald-700 hover:text-emerald-900 underline font-kids font-bold flex items-center gap-1 shrink-0 ml-2"
+                                  >
+                                    <Calendar className="w-3 h-3" />
+                                    Edit Dates
+                                  </button>
+                                )}
+                              </div>
+
+                              {editingOrderDates[order._id] ? (
+                                <div className="space-y-2 pt-1 border-t border-emerald-200/60 mt-1.5">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-emerald-900 uppercase font-kids">Start Date</label>
+                                    <input
+                                      type="date"
+                                      value={editingOrderDates[order._id].start}
+                                      onChange={(e) => handleDateChange(order._id, 'start', e.target.value)}
+                                      className="w-full mt-0.5 px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-emerald-900 uppercase font-kids">Due Date</label>
+                                    <input
+                                      type="date"
+                                      value={editingOrderDates[order._id].due}
+                                      onChange={(e) => handleDateChange(order._id, 'due', e.target.value)}
+                                      className="w-full mt-0.5 px-2 py-1 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+                                  </div>
+                                  <div className="flex gap-2 pt-1">
+                                    <button
+                                      onClick={() => handleSaveDates(order._id)}
+                                      className="kids-btn-primary flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-kids text-[11px]"
+                                    >
+                                      Save Dates
+                                    </button>
+                                    <button
+                                      onClick={() => handleCancelEditDates(order._id)}
+                                      className="kids-btn-outline flex-1 py-1.5 border border-slate-300 text-slate-600 font-kids text-[11px]"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-0.5 text-slate-700">
+                                  <div><strong>Start:</strong> {formatDate(getFallbackStartDate(order))}</div>
+                                  <div><strong>Due:</strong> {formatDate(getFallbackDueDate(order))}</div>
+                                </div>
+                              )}
                             </div>
+
                             <button
                               onClick={() => handleUpdateOrderStatus(order._id, 'RETURNED')}
                               className="kids-btn-primary py-2.5 bg-emerald-600 hover:bg-emerald-550 font-kids text-xs text-white flex items-center justify-center gap-1.5 shadow-xs"

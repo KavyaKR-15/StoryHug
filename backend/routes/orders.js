@@ -169,10 +169,110 @@ router.get('/orders', protect, async (req, res) => {
       .populate('books.bookId', 'title author category image availableCopies totalCopies')
       .sort({ orderDate: -1 });
 
+    // Auto-heal DELIVERED / BORROWED_ACTIVE orders if dates are missing
+    for (const order of orders) {
+      if (['DELIVERED', 'BORROWED_ACTIVE'].includes(order.status) && (!order.borrowingStartDate || !order.borrowingEndDate)) {
+        const start = order.receivedAt || order.orderDate || new Date();
+        const due = new Date(new Date(start).getTime() + (order.rentalDuration || 30) * 86400000);
+        order.borrowingStartDate = start;
+        order.borrowingEndDate = due;
+        if (!order.receivedAt) order.receivedAt = start;
+        await order.save();
+
+        const rentalsCount = await Rental.countDocuments({ orderId: order._id });
+        if (rentalsCount === 0) {
+          for (const item of order.books) {
+            const rental = new Rental({
+              userId: order.userId?._id || order.userId,
+              bookId: item.bookId?._id || item.bookId,
+              orderId: order._id,
+              packageAmount: order.totalAmount || 250,
+              numberOfBooks: 1,
+              borrowDate: start,
+              dueDate: due,
+              status: 'Active'
+            });
+            await rental.save();
+
+            await History.create({
+              userId: order.userId?._id || order.userId,
+              bookId: item.bookId?._id || item.bookId,
+              action: 'Borrowed',
+              date: start
+            });
+          }
+        }
+      }
+    }
+
     res.json(orders);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error retrieving orders.' });
+  }
+});
+
+// @route   PUT /orders/:id/dates
+// @desc    Update borrowing start date and due date for an order (Admin only)
+// @access  Private/Admin
+router.put('/orders/:id/dates', protect, isAdmin, async (req, res) => {
+  try {
+    const { borrowingStartDate, borrowingEndDate } = req.body;
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found.' });
+    }
+
+    if (!borrowingStartDate || !borrowingEndDate) {
+      return res.status(400).json({ message: 'Both start date and due date are required.' });
+    }
+
+    const start = new Date(borrowingStartDate);
+    const due = new Date(borrowingEndDate);
+
+    order.borrowingStartDate = start;
+    order.borrowingEndDate = due;
+    if (!order.receivedAt) order.receivedAt = start;
+
+    // Synchronize or create Rentals
+    let rentals = await Rental.find({ orderId: order._id });
+    if (rentals.length === 0 && ['DELIVERED', 'BORROWED_ACTIVE'].includes(order.status)) {
+      for (const item of order.books) {
+        const rental = new Rental({
+          userId: order.userId,
+          bookId: item.bookId,
+          orderId: order._id,
+          packageAmount: order.totalAmount || 250,
+          numberOfBooks: 1,
+          borrowDate: start,
+          dueDate: due,
+          status: 'Active'
+        });
+        await rental.save();
+
+        await History.create({
+          userId: order.userId,
+          bookId: item.bookId,
+          action: 'Borrowed',
+          date: start
+        });
+      }
+    } else {
+      for (const rental of rentals) {
+        if (rental.status === 'Active') {
+          rental.borrowDate = start;
+          rental.dueDate = due;
+          await rental.save();
+        }
+      }
+    }
+
+    await order.save();
+    res.json({ message: 'Borrowing start date and due date updated successfully!', order });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error updating order dates.' });
   }
 });
 
@@ -206,7 +306,7 @@ router.get('/orders/:id', protect, async (req, res) => {
 // @access  Private/Admin
 router.put('/orders/:id/status', protect, isAdmin, async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, borrowingStartDate: customStartDate, borrowingEndDate: customEndDate } = req.body;
     const order = await Order.findById(req.params.id);
 
     if (!order) {
@@ -265,10 +365,8 @@ router.put('/orders/:id/status', protect, isAdmin, async (req, res) => {
     }
 
     if (status === 'DELIVERED') {
-      const now = new Date();
-      const dueDate = new Date();
-      const duration = order.rentalDuration || 30;
-      dueDate.setDate(now.getDate() + duration);
+      const now = customStartDate ? new Date(customStartDate) : new Date();
+      const dueDate = customEndDate ? new Date(customEndDate) : new Date(now.getTime() + (order.rentalDuration || 30) * 86400000);
 
       order.receivedAt = now;
       order.borrowingStartDate = now;
