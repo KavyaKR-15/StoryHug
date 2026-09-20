@@ -48,7 +48,7 @@ const Navbar = () => {
     setShowNotifications(false);
     if (isAdmin) {
       if (n.title.toLowerCase().includes('return')) {
-        navigate('/admin/rentals?tab=returns');
+        navigate('/admin/rentals?tab=rentals');
       } else {
         navigate('/admin/rentals?tab=orders');
       }

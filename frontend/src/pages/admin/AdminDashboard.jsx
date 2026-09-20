@@ -188,33 +188,33 @@ const AdminDashboard = () => {
               </Link>
             </div>
 
-            {/* Delivered Orders / Awaiting Reader Receipt */}
+            {/* Delivered Orders / Active with Readers */}
             <div className="p-5 rounded-3xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between space-y-2">
               <div>
-                <span className="text-slate-400 text-[10px] font-bold uppercase font-kids">Delivered / Awaiting Confirmation</span>
+                <span className="text-slate-400 text-[10px] font-bold uppercase font-kids">Delivered & Active</span>
                 <h4 className="font-kids text-3xl font-bold text-slate-805 mt-1">
-                  {stats.orderStats?.awaitingReaderConfirmation || 0}
+                  {stats.orderStats?.deliveredOrders || 0}
                 </h4>
               </div>
               <span className="text-slate-400 font-sans text-xs font-semibold pt-2 block">
-                Waiting for student
+                Out with readers
               </span>
             </div>
 
-            {/* Return Requests (Awaiting Admin physical verification) */}
+            {/* Active Rentals / Manage Returns */}
             <div className={`p-5 rounded-3xl border flex flex-col justify-between space-y-2 transition-all hover:scale-[1.01] ${
-              (stats.orderStats?.pendingReturns || 0) > 0
+              (stats.orderStats?.activeRentals || 0) > 0
                 ? 'bg-rose-50/50 border-rose-250 shadow-sm'
                 : 'bg-slate-50/50 border-slate-100'
             }`}>
               <div>
-                <span className="text-slate-400 text-[10px] font-bold uppercase font-kids">Return Requests</span>
+                <span className="text-slate-400 text-[10px] font-bold uppercase font-kids">Active Borrowings</span>
                 <h4 className="font-kids text-3xl font-bold text-slate-805 mt-1">
-                  {stats.orderStats?.pendingReturns || 0}
+                  {stats.orderStats?.activeRentals || 0}
                 </h4>
               </div>
-              <Link to="/admin/rentals?tab=returns" className="text-primary hover:underline font-kids text-xs font-bold pt-2">
-                {(stats.orderStats?.pendingReturns || 0) > 0 ? '🔴 Confirm Returns →' : 'View Return Log →'}
+              <Link to="/admin/rentals?tab=rentals" className="text-primary hover:underline font-kids text-xs font-bold pt-2">
+                {(stats.orderStats?.activeRentals || 0) > 0 ? '🔄 Manage Returns →' : 'View Rentals →'}
               </Link>
             </div>
 

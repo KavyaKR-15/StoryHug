@@ -10,6 +10,7 @@ const RentalManagement = () => {
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [rentals, setRentals] = useState([]);
+  const [rentalFilter, setRentalFilter] = useState('all');
   const [orders, setOrders] = useState([]);
   const [returnRequests, setReturnRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -190,95 +191,143 @@ const RentalManagement = () => {
 
             {/* TAB 1: RENTALS LIST */}
             {activeTab === 'rentals' && (
-              rentals.length === 0 ? (
-                <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
-                  <span className="text-5xl">🫙</span>
-                  <h3 className="text-2xl text-slate-800 font-kids">No rentals logged</h3>
-                  <p className="text-slate-400 font-semibold font-sans text-sm">No book checkout records in the database.</p>
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2 items-center justify-between pb-2 border-b border-slate-100">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setRentalFilter('all')}
+                      className={`px-3 py-1.5 rounded-full text-xs font-kids font-bold transition-all ${
+                        rentalFilter === 'all'
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      All Books ({rentals.length})
+                    </button>
+                    <button
+                      onClick={() => setRentalFilter('active')}
+                      className={`px-3 py-1.5 rounded-full text-xs font-kids font-bold transition-all ${
+                        rentalFilter === 'active'
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Active Borrows ({rentals.filter(r => r.status === 'Active').length})
+                    </button>
+                    <button
+                      onClick={() => setRentalFilter('returned')}
+                      className={`px-3 py-1.5 rounded-full text-xs font-kids font-bold transition-all ${
+                        rentalFilter === 'returned'
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Returned ({rentals.filter(r => r.status === 'Returned').length})
+                    </button>
+                  </div>
+                  <span className="text-xs text-slate-400 font-sans font-semibold">
+                    Admin marks active books returned upon physical drop-off.
+                  </span>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {rentals.map((rental) => {
-                    const student = rental.userId || {};
-                    const book = rental.bookId || {};
-                    const today = new Date();
-                    const due = new Date(rental.dueDate);
-                    const isOverdue = rental.status === 'Active' && due < today;
 
-                    return (
-                      <div key={rental._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-4 relative overflow-hidden border border-slate-100">
-                        <div className={`absolute top-0 left-0 right-0 h-1.5 ${
-                          rental.status === 'Returned' 
-                            ? 'bg-emerald-400' 
-                            : isOverdue 
-                              ? 'bg-red-400 animate-pulse' 
-                              : 'bg-primary'
-                        }`}></div>
+                {rentals.filter(r => rentalFilter === 'all' ? true : rentalFilter === 'active' ? r.status === 'Active' : r.status === 'Returned').length === 0 ? (
+                  <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
+                    <span className="text-5xl">🫙</span>
+                    <h3 className="text-2xl text-slate-800 font-kids">No rentals found</h3>
+                    <p className="text-slate-400 font-semibold font-sans text-sm">No records matching the selected filter.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {rentals.filter(r => rentalFilter === 'all' ? true : rentalFilter === 'active' ? r.status === 'Active' : r.status === 'Returned').map((rental) => {
+                      const student = rental.userId || {};
+                      const book = rental.bookId || {};
+                      const today = new Date();
+                      const due = new Date(rental.dueDate);
+                      const isOverdue = rental.status === 'Active' && due < today;
 
-                        <div className="space-y-4">
-                          <div className="flex justify-between items-start border-b border-slate-100 pb-2">
-                            <div>
-                              <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Reader (Student)</span>
-                              <h3 className="font-kids text-lg text-slate-850 leading-snug">{student.name || 'Deleted User'}</h3>
-                              <p className="text-slate-400 font-semibold font-sans text-xs flex items-center gap-1 mt-0.5">
-                                <Phone className="w-3 h-3 text-slate-350" /> {student.phone || 'N/A'}
-                              </p>
-                            </div>
-                            <span className={`kids-badge text-xxs font-bold px-2.5 py-0.5 ${
-                              rental.status === 'Returned'
-                                ? 'bg-emerald-50 border-emerald-250 text-emerald-800'
-                                : isOverdue
-                                  ? 'bg-red-50 border-red-200 text-red-750 animate-pulse'
-                                  : 'bg-primary bg-opacity-10 border-primary-light text-primary-dark'
-                            }`}>
-                              {rental.status === 'Returned' ? '🟢 Returned' : isOverdue ? '⏰ Overdue' : '🔵 Active'}
-                            </span>
-                          </div>
+                      return (
+                        <div key={rental._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-4 relative overflow-hidden border border-slate-100">
+                          <div className={`absolute top-0 left-0 right-0 h-1.5 ${
+                            rental.status === 'Returned' 
+                              ? 'bg-emerald-400' 
+                              : isOverdue 
+                                ? 'bg-red-400 animate-pulse' 
+                                : 'bg-primary'
+                          }`}></div>
 
-                          <div className="flex gap-3 items-center">
-                            <div className="p-2 rounded-xl border border-slate-200 bg-kidsWarm shadow-xs">
-                              <BookOpen className="w-5 h-5 text-primary" />
-                            </div>
-                            <div>
-                              <span className="text-slate-450 text-xxs font-bold uppercase font-kids">Book Title</span>
-                              <h4 className="font-kids text-base text-slate-800 line-clamp-1 leading-tight">{book.title || 'Deleted Book'}</h4>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-100 pt-2 font-sans font-semibold text-xs text-slate-400">
-                            <div>
-                              <span className="block text-slate-400 text-xxs uppercase font-kids">Borrow Date</span>
-                              <span className="text-slate-700">{formatDate(rental.borrowDate)}</span>
-                            </div>
-                            <div>
-                              <span className="block text-slate-400 text-xxs uppercase font-kids">Due Date</span>
-                              <span className="text-slate-700">{formatDate(rental.dueDate)}</span>
-                            </div>
-                            {rental.status === 'Returned' && (
-                              <div className="col-span-2">
-                                <span className="block text-slate-400 text-xxs uppercase font-kids">Return Date</span>
-                                <span className="text-emerald-600 font-bold">{formatDate(rental.returnDate)}</span>
+                          <div className="space-y-4">
+                            <div className="flex justify-between items-start border-b border-slate-100 pb-2">
+                              <div>
+                                <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Reader (Student)</span>
+                                <h3 className="font-kids text-lg text-slate-850 leading-snug">{student.name || 'Deleted User'}</h3>
+                                <p className="text-slate-400 font-semibold font-sans text-xs flex items-center gap-1 mt-0.5">
+                                  <Phone className="w-3 h-3 text-slate-350" /> {student.phone || 'N/A'}
+                                </p>
                               </div>
-                            )}
-                          </div>
-                        </div>
+                              <span className={`kids-badge text-xxs font-bold px-2.5 py-0.5 ${
+                                rental.status === 'Returned'
+                                  ? 'bg-emerald-50 border-emerald-250 text-emerald-800'
+                                  : isOverdue
+                                    ? 'bg-red-50 border-red-200 text-red-750 animate-pulse'
+                                    : 'bg-primary bg-opacity-10 border-primary-light text-primary-dark'
+                              }`}>
+                                {rental.status === 'Returned' ? '🟢 Returned' : isOverdue ? '⏰ Overdue' : '🔵 Active'}
+                              </span>
+                            </div>
 
-                        {rental.returnStatus === 'RETURN_REQUESTED' && (
-                          <div className="border-t border-slate-100 pt-3 flex justify-between items-center bg-indigo-50/20 p-2.5 rounded-2xl border border-indigo-100">
-                            <span className="text-xs text-indigo-700 font-kids font-bold">⌛ Return Awaiting Physical Receipt</span>
-                            <button
-                              onClick={() => handleConfirmReturn(rental._id, book.title, student.name)}
-                              className="kids-btn-primary px-3 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-450"
-                            >
-                              Confirm Return
-                            </button>
+                            <div className="flex gap-3 items-center">
+                              <div className="p-2 rounded-xl border border-slate-200 bg-kidsWarm shadow-xs">
+                                <BookOpen className="w-5 h-5 text-primary" />
+                              </div>
+                              <div>
+                                <span className="text-slate-450 text-xxs font-bold uppercase font-kids">Book Title</span>
+                                <h4 className="font-kids text-base text-slate-800 line-clamp-1 leading-tight">{book.title || 'Deleted Book'}</h4>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-100 pt-2 font-sans font-semibold text-xs text-slate-400">
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Borrow Date</span>
+                                <span className="text-slate-700">{formatDate(rental.borrowDate)}</span>
+                              </div>
+                              <div>
+                                <span className="block text-slate-400 text-xxs uppercase font-kids">Due Date</span>
+                                <span className="text-slate-700">{formatDate(rental.dueDate)}</span>
+                              </div>
+                              {rental.status === 'Returned' && (
+                                <div className="col-span-2">
+                                  <span className="block text-slate-400 text-xxs uppercase font-kids">Return Date</span>
+                                  <span className="text-emerald-600 font-bold">{formatDate(rental.returnDate)}</span>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )
+
+                          {rental.status === 'Active' ? (
+                            <div className="border-t border-slate-100 pt-3 flex justify-between items-center bg-emerald-50/20 p-2.5 rounded-2xl border border-emerald-100">
+                              <span className="text-xs text-emerald-800 font-kids font-bold">
+                                {rental.returnStatus === 'RETURN_REQUESTED' ? '⌛ Return Requested' : '📖 Active with Reader'}
+                              </span>
+                              <button
+                                onClick={() => handleConfirmReturn(rental._id, book.title, student.name)}
+                                className="kids-btn-primary px-3.5 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-450 text-white font-kids shadow-xs flex items-center gap-1.5"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Mark as Returned
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="border-t border-slate-100 pt-2 flex items-center justify-between text-xs text-slate-400 font-sans font-semibold">
+                              <span>Physical copy verified in inventory</span>
+                              <span className="text-emerald-600 font-bold font-kids">🟢 Returned</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
 
             {/* TAB 2: ORDER PROCESSING */}
@@ -322,7 +371,7 @@ const RentalManagement = () => {
                             {order.status === 'ORDER_PLACED' && 'Waiting for Book Delivery'}
                             {order.status === 'ORDER_CONFIRMED' && 'Order Confirmed / Processing'}
                             {order.status === 'OUT_FOR_DELIVERY' && 'Out For Delivery'}
-                            {order.status === 'DELIVERED' && 'Delivered (Awaiting Receipt Confirmation)'}
+                            {order.status === 'DELIVERED' && 'Delivered / In Reading 📖'}
                             {order.status === 'BORROWED_ACTIVE' && 'Borrowing Active'}
                             {order.status === 'RETURNED' && 'Returned'}
                             {order.status === 'CANCELLED' && 'Cancelled'}
@@ -420,16 +469,42 @@ const RentalManagement = () => {
                         )}
 
                         {order.status === 'DELIVERED' && (
-                          <div className="text-center md:text-left bg-indigo-50/50 border border-indigo-100 p-4 rounded-2xl text-xs font-semibold text-indigo-700 leading-relaxed font-sans">
-                            ⌛ Delivered! Waiting for the reader to click "I Received My Books" to activate borrowing.
+                          <div className="flex flex-col gap-2 w-full">
+                            <div className="text-center md:text-left bg-emerald-50 border border-emerald-150 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
+                              <span className="font-kids font-bold text-emerald-900 block mb-1">🟢 Delivered & In Reading</span>
+                              <span>Start: {formatDate(order.borrowingStartDate || order.receivedAt)}</span><br />
+                              <span>Due: {formatDate(order.borrowingEndDate)}</span>
+                            </div>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'RETURNED')}
+                              className="kids-btn-primary py-2.5 bg-emerald-600 hover:bg-emerald-550 font-kids text-xs text-white flex items-center justify-center gap-1.5 shadow-xs"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Mark Order Returned 📥
+                            </button>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'CANCELLED')}
+                              className="kids-btn-outline py-2 border border-red-200 text-red-500 hover:bg-red-50 font-kids text-xs"
+                            >
+                              Cancel Order ❌
+                            </button>
                           </div>
                         )}
 
                         {order.status === 'BORROWED_ACTIVE' && (
-                          <div className="text-center md:text-left bg-emerald-50 border border-emerald-100 p-4 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
-                            🟢 Borrowing Active!<br />
-                            Start: {formatDate(order.borrowingStartDate)}<br />
-                            Due: {formatDate(order.borrowingEndDate)}
+                          <div className="flex flex-col gap-2 w-full">
+                            <div className="text-center md:text-left bg-emerald-50 border border-emerald-100 p-3.5 rounded-2xl text-xs font-semibold text-emerald-800 leading-relaxed font-sans">
+                              <span className="font-kids font-bold text-emerald-900 block mb-1">🟢 Borrowing Active!</span>
+                              <span>Start: {formatDate(order.borrowingStartDate)}</span><br />
+                              <span>Due: {formatDate(order.borrowingEndDate)}</span>
+                            </div>
+                            <button
+                              onClick={() => handleUpdateOrderStatus(order._id, 'RETURNED')}
+                              className="kids-btn-primary py-2.5 bg-emerald-600 hover:bg-emerald-550 font-kids text-xs text-white flex items-center justify-center gap-1.5 shadow-xs"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Mark Order Returned 📥
+                            </button>
                           </div>
                         )}
 

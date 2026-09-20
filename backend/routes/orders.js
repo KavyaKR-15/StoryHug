@@ -55,7 +55,7 @@ router.post('/orders', protect, async (req, res) => {
 
     const pendingOrders = await Order.find({
       userId: req.user._id,
-      status: { $in: ['ORDER_PLACED', 'ORDER_CONFIRMED', 'OUT_FOR_DELIVERY', 'DELIVERED'] }
+      status: { $in: ['ORDER_PLACED', 'ORDER_CONFIRMED', 'OUT_FOR_DELIVERY'] }
     });
 
     let pendingBooksCount = 0;
@@ -265,24 +265,95 @@ router.put('/orders/:id/status', protect, isAdmin, async (req, res) => {
     }
 
     if (status === 'DELIVERED') {
+      const now = new Date();
+      const dueDate = new Date();
+      const duration = order.rentalDuration || 30;
+      dueDate.setDate(now.getDate() + duration);
+
+      order.receivedAt = now;
+      order.borrowingStartDate = now;
+      order.borrowingEndDate = dueDate;
+
+      // Automatically create Rental and History records if not already created
+      const existingRentals = await Rental.find({ orderId: order._id });
+      if (existingRentals.length === 0) {
+        for (const item of order.books) {
+          // 1. Create Rental record
+          const rental = new Rental({
+            userId: order.userId,
+            bookId: item.bookId,
+            orderId: order._id,
+            packageAmount: order.totalAmount || 250,
+            numberOfBooks: 1,
+            borrowDate: now,
+            dueDate: dueDate,
+            status: 'Active'
+          });
+          await rental.save();
+
+          // 2. Write history entry
+          const history = new History({
+            userId: order.userId,
+            bookId: item.bookId,
+            action: 'Borrowed',
+            date: now
+          });
+          await history.save();
+        }
+      }
+
+      const formattedDueDate = getFormattedDate(dueDate);
       await Notification.create({
         userId: order.userId,
         role: 'user',
         title: 'Order delivered',
-        message: `Your order ${order.orderId} has been delivered. Please confirm receipt to activate borrowing.`
-      });
-      // Also send a reminder notification
-      await Notification.create({
-        userId: order.userId,
-        role: 'user',
-        title: 'Reminder to confirm receipt',
-        message: `Please confirm receipt of your books for order ${order.orderId} to begin your borrowing period.`
+        message: `Your order ${order.orderId} has been delivered by admin! Your borrowing period is now active. Return due date: ${formattedDueDate}.`
       });
 
       await Notification.create({
         role: 'admin',
         title: 'Delivery completed',
-        message: `Order ${order.orderId} was successfully delivered to ${order.readerName}.`
+        message: `Order ${order.orderId} was marked as delivered to ${order.readerName}. Borrowing period activated until ${formattedDueDate}.`
+      });
+    }
+
+    if (status === 'RETURNED') {
+      const now = new Date();
+      // Find all active rentals under this order
+      const activeRentals = await Rental.find({ orderId: order._id, status: 'Active' });
+      for (const rental of activeRentals) {
+        rental.status = 'Returned';
+        rental.returnStatus = 'RETURNED';
+        rental.returnDate = now;
+        rental.returnedBy = req.user._id;
+        await rental.save();
+
+        const book = await Book.findById(rental.bookId);
+        if (book) {
+          book.availableCopies = Math.min(book.totalCopies, book.availableCopies + 1);
+          await book.save();
+        }
+
+        const history = new History({
+          userId: rental.userId,
+          bookId: rental.bookId,
+          action: 'Returned',
+          date: now
+        });
+        await history.save();
+      }
+
+      await Notification.create({
+        userId: order.userId,
+        role: 'user',
+        title: 'Order returned',
+        message: `Your books for order ${order.orderId} have been marked as returned by admin. Thank you for reading!`
+      });
+
+      await Notification.create({
+        role: 'admin',
+        title: 'Order returned',
+        message: `All books for order ${order.orderId} have been marked as returned and inventory was restored.`
       });
     }
 
@@ -317,89 +388,12 @@ router.put('/orders/:id/status', protect, isAdmin, async (req, res) => {
 });
 
 // @route   POST /orders/:id/confirm-receipt
-// @desc    Confirm receipt of books and activate borrowing countdown (Reader only)
-// @access  Private
+// @desc    Confirm receipt (Disabled for readers: order delivery is managed by Admin)
+// @access  Private/Admin
 router.post('/orders/:id/confirm-receipt', protect, async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
-
-    if (!order) {
-      return res.status(404).json({ message: 'Order not found.' });
-    }
-
-    // Verify it is user's order
-    if (order.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Access denied. You cannot confirm receipt for someone else\'s order.' });
-    }
-
-    // Verify current status is DELIVERED
-    if (order.status !== 'DELIVERED') {
-      return res.status(400).json({
-        message: `Cannot activate borrowing. Current order status is ${order.status}. Order must be marked as DELIVERED by the admin first.`
-      });
-    }
-
-    const now = new Date();
-    const dueDate = new Date();
-    dueDate.setDate(now.getDate() + order.rentalDuration);
-
-    // Update order statuses and dates
-    order.status = 'RECEIVED'; // Intermediate transition
-    order.receivedAt = now;
-    order.borrowingStartDate = now;
-    order.borrowingEndDate = dueDate;
-    
-    // Now make it BORROWED_ACTIVE
-    order.status = 'BORROWED_ACTIVE';
-    await order.save();
-
-    // Create Rental & History records for each book in the order
-    for (const item of order.books) {
-      // 1. Create Rental record
-      const rental = new Rental({
-        userId: order.userId,
-        bookId: item.bookId,
-        orderId: order._id,
-        packageAmount: order.totalAmount || 250,
-        numberOfBooks: 1,
-        borrowDate: now,
-        dueDate: dueDate,
-        status: 'Active'
-      });
-      await rental.save();
-
-      // 2. Write history entry
-      const history = new History({
-        userId: order.userId,
-        bookId: item.bookId,
-        action: 'Borrowed',
-        date: now
-      });
-      await history.save();
-    }
-
-    // Send notifications
-    await Notification.create({
-      role: 'admin',
-      title: 'Reader confirmed receipt',
-      message: `Reader "${req.user.name}" has confirmed receipt of books for Order ${order.orderId}. Borrowing is now active.`
-    });
-
-    await Notification.create({
-      userId: order.userId,
-      role: 'user',
-      title: 'Borrowing successfully activated',
-      message: `Your borrowing period for order ${order.orderId} has started! Return date is ${getFormattedDate(dueDate)}.`
-    });
-
-    res.json({
-      message: 'Thank you! Your receipt is confirmed. Borrowing is now active!',
-      order
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error processing receipt confirmation.' });
-  }
+  return res.status(403).json({
+    message: 'Delivered status and borrowing activation are managed directly by the administrator.'
+  });
 });
 
 module.exports = router;

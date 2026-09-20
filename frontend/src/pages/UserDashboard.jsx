@@ -145,7 +145,7 @@ const UserDashboard = () => {
                 My Shelf 📅
               </h3>
               <p className="text-slate-400 font-semibold font-sans text-xs max-w-sm">
-                View your currently borrowed books, keep track of due dates, and initialize returns.
+                View your currently borrowed books, track delivery progress, and check due dates.
               </p>
             </div>
             <span className="text-xl bg-secondary bg-opacity-15 text-secondary-dark rounded-full p-2.5 shadow-sm transition-transform group-hover:translate-x-1">

@@ -120,58 +120,12 @@ router.post('/borrow/:bookId', protect, async (req, res) => {
 });
 
 // @route   PUT /return/:id
-// @desc    Request a book return (Reader only)
+// @desc    Request a book return (Disabled: returned status is edited directly by Admin)
 // @access  Private
 router.put('/return/:id', protect, async (req, res) => {
-  try {
-    const rentalId = req.params.id;
-    const rental = await Rental.findById(rentalId)
-      .populate('bookId', 'title');
-
-    if (!rental) {
-      return res.status(404).json({ message: 'Rental record not found.' });
-    }
-
-    if (rental.status === 'Returned' || rental.returnStatus === 'RETURNED') {
-      return res.status(400).json({ message: 'This book has already been returned.' });
-    }
-
-    if (rental.returnStatus === 'RETURN_REQUESTED') {
-      return res.status(400).json({ message: 'A return request is already pending for this book.' });
-    }
-
-    // Double check: users can only request return for their own books
-    if (rental.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Access denied. You cannot return someone else\'s book.' });
-    }
-
-    // Update return status to requested
-    rental.returnStatus = 'RETURN_REQUESTED';
-    rental.returnRequestedDate = new Date();
-    await rental.save();
-
-    // Create Admin Notification
-    let orderDetails = '';
-    if (rental.orderId) {
-      const order = await Order.findById(rental.orderId);
-      if (order) orderDetails = ` (Order: ${order.orderId})`;
-    }
-
-    await Notification.create({
-      role: 'admin',
-      title: 'Book Return Request',
-      message: `Reader "${req.user.name}" has requested to return "${rental.bookId ? rental.bookId.title : 'Unknown Book'}"${orderDetails}.`,
-      orderId: rental.orderId
-    });
-
-    res.json({
-      message: 'Your return request has been sent to the admin. Your book will be marked as returned after the admin receives and verifies it.',
-      rental
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error processing return request.' });
-  }
+  return res.status(403).json({
+    message: 'Book returns are managed directly by the administrator upon physical return.'
+  });
 });
 
 // @route   GET /admin/returns
