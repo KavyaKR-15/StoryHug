@@ -24,7 +24,7 @@ router.post('/borrow/:bookId', protect, async (req, res) => {
 
     const user = await User.findById(userId);
     const plan = user?.plan || '₹250 Plan';
-    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹400 Plan' ? 10 : 5));
+    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹200 Plan' ? 2 : (plan === '₹400 Plan' ? 10 : 5)));
 
     if (activeRentalsCount >= planLimit) {
       return res.status(400).json({
@@ -79,6 +79,7 @@ router.post('/borrow/:bookId', protect, async (req, res) => {
     const planPrices = {
       '₹100 Plan': 100,
       '₹150 Plan': 150,
+      '₹200 Plan': 200,
       '₹250 Plan': 250,
       '₹400 Plan': 400
     };

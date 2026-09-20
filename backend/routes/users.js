@@ -109,18 +109,28 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
     const subscribedUsers = borrowingUsers.length;
 
     // 💰 Total Revenue
-    // Sum of subscription plan price of only the users who have borrowed books
+    // Calculate total revenue from all active & completed orders, or fallback to subscription plan sums
+    const completedOrders = await Order.find({
+      status: { $in: ['RETURNED', 'BORROWED_ACTIVE', 'DELIVERED', 'RECEIVED', 'ORDER_CONFIRMED'] }
+    });
+
     const planPrices = {
       '₹100 Plan': 100,
       '₹150 Plan': 150,
+      '₹200 Plan': 200,
       '₹250 Plan': 250,
       '₹400 Plan': 400
     };
+
     let totalRevenue = 0;
-    borrowingUsers.forEach(u => {
-      const price = planPrices[u.plan] || 250;
-      totalRevenue += price;
-    });
+    if (completedOrders.length > 0) {
+      totalRevenue = completedOrders.reduce((sum, ord) => sum + (ord.totalAmount || 0), 0);
+    } else {
+      borrowingUsers.forEach(u => {
+        const price = planPrices[u.plan] || 250;
+        totalRevenue += price;
+      });
+    }
     
     // ⏰ Due Soon (Active rentals where dueDate is within the next 5 days)
     const now = new Date();
@@ -139,6 +149,7 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
     const activeRentals = await Rental.countDocuments({ status: 'Active' });
     const completedRentals = await Rental.countDocuments({ status: 'Returned' });
     const pendingReturns = await Rental.countDocuments({ returnStatus: 'RETURN_REQUESTED' });
+    const completedOrdersCount = await Order.countDocuments({ status: { $in: ['RETURNED', 'BORROWED_ACTIVE'] } });
 
     res.json({
       totalBooks,
@@ -156,7 +167,8 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
         awaitingReaderConfirmation: deliveredOrders,
         activeRentals,
         completedRentals,
-        pendingReturns
+        pendingReturns,
+        completedOrdersCount
       }
     });
   } catch (error) {

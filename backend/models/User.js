@@ -44,7 +44,7 @@ const UserSchema = new mongoose.Schema({
   },
   plan: {
     type: String,
-    enum: ['₹100 Plan', '₹150 Plan', '₹250 Plan', '₹400 Plan'],
+    enum: ['₹100 Plan', '₹150 Plan', '₹200 Plan', '₹250 Plan', '₹400 Plan'],
     default: '₹250 Plan'
   },
   createdAt: {

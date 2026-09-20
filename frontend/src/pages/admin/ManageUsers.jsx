@@ -106,7 +106,7 @@ const ManageUsers = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {users.map((student) => {
-              const maxBooks = student.plan === '₹100 Plan' ? 2 : (student.plan === '₹150 Plan' ? 3 : (student.plan === '₹400 Plan' ? 10 : 5));
+              const maxBooks = student.plan === '₹100 Plan' ? 2 : (student.plan === '₹150 Plan' ? 3 : (student.plan === '₹200 Plan' ? 2 : (student.plan === '₹400 Plan' ? 10 : 5)));
               return (
                 <div key={student._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-6 relative overflow-hidden border border-slate-100">
                   
@@ -131,6 +131,7 @@ const ManageUsers = () => {
                         >
                           <option value="₹100 Plan">₹100 Plan (2 Books)</option>
                           <option value="₹150 Plan">₹150 Plan (3 Books)</option>
+                          <option value="₹200 Plan">₹200 Plan (2 Books)</option>
                           <option value="₹250 Plan">₹250 Plan (5 Books)</option>
                           <option value="₹400 Plan">₹400 Plan (10 Books)</option>
                         </select>

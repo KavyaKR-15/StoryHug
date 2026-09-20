@@ -70,8 +70,12 @@ const Reports = () => {
                     <span className="text-slate-800 font-bold">{stats?.subscribedUsers || 0} readers</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Package Pricing Plan</span>
-                    <span className="text-slate-800 font-bold">₹250 flat / month</span>
+                    <span>Subscription Packages</span>
+                    <span className="text-slate-800 font-bold">₹200 – ₹250 / cycle</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Delivered Rental Batches</span>
+                    <span className="text-slate-800 font-bold">{stats?.orderStats?.completedOrdersCount || 0} completed</span>
                   </div>
                   <div className="flex justify-between border-t border-slate-100 pt-2 text-sm">
                     <span className="text-slate-700 font-bold">Total Generated Revenue</span>
@@ -79,7 +83,7 @@ const Reports = () => {
                   </div>
                 </div>
                 <div className="bg-emerald-50 text-emerald-700 p-3 rounded-xl border border-emerald-100 text-xxs font-semibold font-sans">
-                  🎉 Excellent! 100% of registrations are active under the book rent package model.
+                  🎉 Excellent! All readers are active under the storybook rental package subscription model.
                 </div>
               </div>
 
