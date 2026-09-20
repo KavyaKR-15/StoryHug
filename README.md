@@ -9,6 +9,7 @@
 
 **StoryHug** is a full-stack web application designed to cultivate and nurture reading habits in children. It provides a playful, kid-friendly reading club where students and parents can browse an enchanting library, subscribe to flexible reading plans, place rental orders delivered to their doorstep, track borrow countdowns, and return books seamlessly. For librarians and administrators, it offers a robust dashboard to manage books, track orders, monitor inventory, and view analytics.
 
+Click and enjoy reading books [StoryHug](https://storyhug.netlify.app/)
 ---
 
 ## 📑 Table of Contents
