@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BookOpen, Heart, Menu, X, LogOut, User as UserIcon, Bell, Check } from 'lucide-react';
-import logoImg from '../assets/StoryHug Logo.png';
+import logoImg from '../assets/StoryHug Logo.jpg';
 
 const Navbar = () => {
   const { user, logout, isAdmin, api } = useAuth();
@@ -25,8 +25,13 @@ const Navbar = () => {
   };
 
   useEffect(() => {
+    if (!user) return;
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 20000); // refresh every 20s
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 30000); // refresh every 30s only when tab is visible
     return () => clearInterval(interval);
   }, [user]);
 
@@ -82,7 +87,7 @@ const Navbar = () => {
           )}
         </button>
         {showNotifications && (
-          <div className={`absolute ${mode === 'mobile' ? '-right-10' : 'right-0'} mt-2 w-80 bg-white rounded-3xl border border-slate-100 shadow-2xl z-50 p-4 space-y-3 animate-fade-in text-left`}>
+          <div className={`absolute ${mode === 'mobile' ? '-right-12' : 'right-0'} mt-2 w-[calc(100vw-2rem)] max-w-xs sm:w-80 bg-white rounded-3xl border border-slate-100 shadow-2xl z-50 p-4 space-y-3 animate-fade-in text-left`}>
             <div className="flex justify-between items-center border-b border-slate-100 pb-2">
               <span className="font-kids font-bold text-slate-800 text-sm">Notifications 🔔</span>
               {unreadCount > 0 && (
@@ -153,6 +158,9 @@ const Navbar = () => {
             <img 
               src={logoImg} 
               alt="StoryHug Logo" 
+              decoding="async"
+              width="64"
+              height="64"
               className="h-16 w-auto object-contain transition-transform group-hover:-rotate-3"
               style={{ mixBlendMode: 'multiply' }}
             />

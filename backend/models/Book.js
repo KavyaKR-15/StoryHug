@@ -50,4 +50,7 @@ const BookSchema = new mongoose.Schema({
   }
 });
 
+BookSchema.index({ status: 1, availableCopies: 1, createdAt: -1 });
+BookSchema.index({ category: 1, ageGroup: 1 });
+
 module.exports = mongoose.model('Book', BookSchema);

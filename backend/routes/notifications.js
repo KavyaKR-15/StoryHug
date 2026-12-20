@@ -18,7 +18,8 @@ router.get('/notifications', protect, async (req, res) => {
 
     const notifications = await Notification.find(query)
       .sort({ createdAt: -1 })
-      .limit(50); // Limit to last 50 notifications
+      .limit(50)
+      .lean();
 
     res.json(notifications);
   } catch (error) {

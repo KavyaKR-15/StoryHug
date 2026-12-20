@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { BookOpen, Calendar, User, Clock, AlertTriangle, CheckCircle, RotateCcw, XCircle, ChevronRight, MapPin, Phone } from 'lucide-react';
+import { BookOpen, Calendar, User, Clock, AlertTriangle, CheckCircle, RotateCcw, XCircle, ChevronRight, ChevronDown, MapPin, Phone } from 'lucide-react';
 
 const RentalManagement = () => {
   const { api } = useAuth();
@@ -11,6 +11,7 @@ const RentalManagement = () => {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [rentals, setRentals] = useState([]);
   const [rentalFilter, setRentalFilter] = useState('all');
+  const [expandedUsers, setExpandedUsers] = useState({});
   const [orders, setOrders] = useState([]);
   const [returnRequests, setReturnRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -183,6 +184,64 @@ const RentalManagement = () => {
     }
   };
 
+  const toggleUserExpand = (userKey) => {
+    setExpandedUsers(prev => ({
+      ...prev,
+      [userKey]: !prev[userKey]
+    }));
+  };
+
+  const filteredRentals = useMemo(() => {
+    return rentals.filter(r =>
+      rentalFilter === 'all'
+        ? true
+        : rentalFilter === 'active'
+          ? r.status === 'Active'
+          : r.status === 'Returned'
+    );
+  }, [rentals, rentalFilter]);
+
+  const groupedRentalsByUser = useMemo(() => {
+    const today = new Date();
+    const groupsMap = new Map();
+
+    for (const rental of filteredRentals) {
+      const student = rental.userId || {};
+      const userKey = student._id || 'deleted-user';
+
+      if (!groupsMap.has(userKey)) {
+        groupsMap.set(userKey, {
+          userKey,
+          name: student.name || 'Deleted User',
+          phone: student.phone || 'N/A',
+          email: student.email || '',
+          standard: student.standard || '',
+          rentals: [],
+          activeCount: 0,
+          returnedCount: 0,
+          overdueCount: 0
+        });
+      }
+
+      const group = groupsMap.get(userKey);
+      group.rentals.push(rental);
+      if (rental.status === 'Returned') {
+        group.returnedCount += 1;
+      } else {
+        group.activeCount += 1;
+        if (rental.dueDate && new Date(rental.dueDate) < today) {
+          group.overdueCount += 1;
+        }
+      }
+    }
+
+    return Array.from(groupsMap.values()).sort((a, b) => {
+      if (b.overdueCount !== a.overdueCount) return b.overdueCount - a.overdueCount;
+      if (b.activeCount !== a.activeCount) return b.activeCount - a.activeCount;
+      return a.name.localeCompare(b.name);
+    });
+  }, [filteredRentals]);
+
   return (
     <div className="kids-clouds-pattern min-h-screen py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
@@ -204,11 +263,11 @@ const RentalManagement = () => {
           </div>
         )}
 
-        {/* Tab switcher */}
-        <div className="flex border-b border-slate-200 gap-4">
+        {/* Tab switcher (horizontally scrollable on narrow phones) */}
+        <div className="flex border-b border-slate-200 gap-2 sm:gap-4 overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => { setActiveTab('rentals'); setSearchParams({ tab: 'rentals' }); }}
-            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all ${
+            className={`font-kids text-sm sm:text-base pb-2 border-b-2 px-2 transition-all shrink-0 ${
               activeTab === 'rentals'
                 ? 'border-primary text-primary font-bold'
                 : 'border-transparent text-slate-450 hover:text-slate-600'
@@ -218,7 +277,7 @@ const RentalManagement = () => {
           </button>
           <button
             onClick={() => { setActiveTab('orders'); setSearchParams({ tab: 'orders' }); }}
-            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all relative ${
+            className={`font-kids text-sm sm:text-base pb-2 border-b-2 px-2 transition-all relative shrink-0 ${
               activeTab === 'orders'
                 ? 'border-primary text-primary font-bold'
                 : 'border-transparent text-slate-450 hover:text-slate-600'
@@ -233,7 +292,7 @@ const RentalManagement = () => {
           </button>
           <button
             onClick={() => { setActiveTab('returns'); setSearchParams({ tab: 'returns' }); }}
-            className={`font-kids text-base pb-2 border-b-2 px-2 transition-all relative ${
+            className={`font-kids text-sm sm:text-base pb-2 border-b-2 px-2 transition-all relative shrink-0 ${
               activeTab === 'returns'
                 ? 'border-primary text-primary font-bold'
                 : 'border-transparent text-slate-450 hover:text-slate-600'
@@ -296,100 +355,180 @@ const RentalManagement = () => {
                     </button>
                   </div>
                   <span className="text-xs text-slate-400 font-sans font-semibold">
-                    Admin marks active books returned upon physical drop-off.
+                    Click a reader's name to expand their books list.
                   </span>
                 </div>
 
-                {rentals.filter(r => rentalFilter === 'all' ? true : rentalFilter === 'active' ? r.status === 'Active' : r.status === 'Returned').length === 0 ? (
+                {groupedRentalsByUser.length === 0 ? (
                   <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
                     <span className="text-5xl">🫙</span>
                     <h3 className="text-2xl text-slate-800 font-kids">No rentals found</h3>
                     <p className="text-slate-400 font-semibold font-sans text-sm">No records matching the selected filter.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {rentals.filter(r => rentalFilter === 'all' ? true : rentalFilter === 'active' ? r.status === 'Active' : r.status === 'Returned').map((rental) => {
-                      const student = rental.userId || {};
-                      const book = rental.bookId || {};
+                  <div className="space-y-3">
+                    {groupedRentalsByUser.map((group) => {
+                      const isExpanded = !!expandedUsers[group.userKey];
                       const today = new Date();
-                      const due = new Date(rental.dueDate);
-                      const isOverdue = rental.status === 'Active' && due < today;
+                      const accentBar = group.overdueCount > 0
+                        ? 'bg-red-400'
+                        : group.activeCount > 0
+                          ? 'bg-primary'
+                          : 'bg-emerald-400';
 
                       return (
-                        <div key={rental._id} className="kids-card bg-white p-6 text-left flex flex-col justify-between space-y-4 relative overflow-hidden border border-slate-100">
-                          <div className={`absolute top-0 left-0 right-0 h-1.5 ${
-                            rental.status === 'Returned' 
-                              ? 'bg-emerald-400' 
-                              : isOverdue 
-                                ? 'bg-red-400 animate-pulse' 
-                                : 'bg-primary'
-                          }`}></div>
+                        <div
+                          key={group.userKey}
+                          className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-all"
+                        >
+                          {/* Clickable Collapsed User Summary Row */}
+                          <button
+                            type="button"
+                            onClick={() => toggleUserExpand(group.userKey)}
+                            aria-expanded={isExpanded}
+                            className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-slate-50/80 transition-colors relative"
+                          >
+                            <span className={`absolute top-0 bottom-0 left-0 w-1.5 ${accentBar}`} />
 
-                          <div className="space-y-4">
-                            <div className="flex justify-between items-start border-b border-slate-100 pb-2">
-                              <div>
-                                <span className="text-slate-400 text-xxs font-bold uppercase font-kids">Reader (Student)</span>
-                                <h3 className="font-kids text-lg text-slate-850 leading-snug">{student.name || 'Deleted User'}</h3>
-                                <p className="text-slate-400 font-semibold font-sans text-xs flex items-center gap-1 mt-0.5">
-                                  <Phone className="w-3 h-3 text-slate-350" /> {student.phone || 'N/A'}
+                            <div className="flex items-center gap-3.5 min-w-0 pl-1">
+                              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary-dark font-kids font-bold text-base flex items-center justify-center shrink-0">
+                                {(group.name || '?').charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="font-kids text-base sm:text-lg text-slate-800 font-bold truncate">
+                                  {group.name}
+                                </h3>
+                                <p className="text-slate-400 font-semibold font-sans text-xs flex items-center gap-1.5 mt-0.5 truncate">
+                                  <Phone className="w-3 h-3 shrink-0" />
+                                  <span>{group.phone}</span>
+                                  {group.standard && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <span>Class {group.standard}</span>
+                                    </>
+                                  )}
                                 </p>
-                              </div>
-                              <span className={`kids-badge text-xxs font-bold px-2.5 py-0.5 ${
-                                rental.status === 'Returned'
-                                  ? 'bg-emerald-50 border-emerald-250 text-emerald-800'
-                                  : isOverdue
-                                    ? 'bg-red-50 border-red-200 text-red-750 animate-pulse'
-                                    : 'bg-primary bg-opacity-10 border-primary-light text-primary-dark'
-                              }`}>
-                                {rental.status === 'Returned' ? '🟢 Returned' : isOverdue ? '⏰ Overdue' : '🔵 Active'}
-                              </span>
-                            </div>
-
-                            <div className="flex gap-3 items-center">
-                              <div className="p-2 rounded-xl border border-slate-200 bg-kidsWarm shadow-xs">
-                                <BookOpen className="w-5 h-5 text-primary" />
-                              </div>
-                              <div>
-                                <span className="text-slate-450 text-xxs font-bold uppercase font-kids">Book Title</span>
-                                <h4 className="font-kids text-base text-slate-800 line-clamp-1 leading-tight">{book.title || 'Deleted Book'}</h4>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-100 pt-2 font-sans font-semibold text-xs text-slate-400">
-                              <div>
-                                <span className="block text-slate-400 text-xxs uppercase font-kids">Borrow Date</span>
-                                <span className="text-slate-700">{formatDate(rental.borrowDate)}</span>
-                              </div>
-                              <div>
-                                <span className="block text-slate-400 text-xxs uppercase font-kids">Due Date</span>
-                                <span className="text-slate-700">{formatDate(rental.dueDate)}</span>
-                              </div>
-                              {rental.status === 'Returned' && (
-                                <div className="col-span-2">
-                                  <span className="block text-slate-400 text-xxs uppercase font-kids">Return Date</span>
-                                  <span className="text-emerald-600 font-bold">{formatDate(rental.returnDate)}</span>
+                                <div className="flex sm:hidden flex-wrap items-center gap-1 mt-1.5">
+                                  {group.overdueCount > 0 && (
+                                    <span className="kids-badge bg-red-50 border-red-200 text-red-700 text-[10px] px-2 py-0">
+                                      {group.overdueCount} Overdue
+                                    </span>
+                                  )}
+                                  {group.activeCount > 0 && (
+                                    <span className="kids-badge bg-primary/10 border-primary/20 text-primary-dark text-[10px] px-2 py-0">
+                                      {group.activeCount} Active
+                                    </span>
+                                  )}
+                                  {group.returnedCount > 0 && (
+                                    <span className="kids-badge bg-emerald-50 border-emerald-200 text-emerald-700 text-[10px] px-2 py-0">
+                                      {group.returnedCount} Returned
+                                    </span>
+                                  )}
                                 </div>
-                              )}
+                              </div>
                             </div>
-                          </div>
 
-                          {rental.status === 'Active' ? (
-                            <div className="border-t border-slate-100 pt-3 flex justify-between items-center bg-emerald-50/20 p-2.5 rounded-2xl border border-emerald-100">
-                              <span className="text-xs text-emerald-800 font-kids font-bold">
-                                {rental.returnStatus === 'RETURN_REQUESTED' ? '⌛ Return Requested' : '📖 Active with Reader'}
+                            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                              <div className="hidden sm:flex items-center gap-1.5">
+                                {group.overdueCount > 0 && (
+                                  <span className="kids-badge bg-red-50 border-red-200 text-red-700 text-[11px]">
+                                    {group.overdueCount} Overdue
+                                  </span>
+                                )}
+                                {group.activeCount > 0 && (
+                                  <span className="kids-badge bg-primary/10 border-primary/20 text-primary-dark text-[11px]">
+                                    {group.activeCount} Active
+                                  </span>
+                                )}
+                                {group.returnedCount > 0 && (
+                                  <span className="kids-badge bg-emerald-50 border-emerald-200 text-emerald-700 text-[11px]">
+                                    {group.returnedCount} Returned
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-xs font-sans font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                                {group.rentals.length} {group.rentals.length === 1 ? 'book' : 'books'}
                               </span>
-                              <button
-                                onClick={() => handleConfirmReturn(rental._id, book.title, student.name)}
-                                className="kids-btn-primary px-3.5 py-1.5 text-xs bg-emerald-500 hover:bg-emerald-450 text-white font-kids shadow-xs flex items-center gap-1.5"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                Mark as Returned
-                              </button>
+                              <ChevronDown
+                                className={`w-5 h-5 text-slate-400 transition-transform duration-200 ${
+                                  isExpanded ? 'rotate-180 text-primary' : ''
+                                }`}
+                              />
                             </div>
-                          ) : (
-                            <div className="border-t border-slate-100 pt-2 flex items-center justify-between text-xs text-slate-400 font-sans font-semibold">
-                              <span>Physical copy verified in inventory</span>
-                              <span className="text-emerald-600 font-bold font-kids">🟢 Returned</span>
+                          </button>
+
+                          {/* Expandable Books List for this User */}
+                          {isExpanded && (
+                            <div className="border-t border-slate-100 bg-slate-50/50 divide-y divide-slate-100 px-4 sm:px-6 py-2">
+                              {group.rentals.map((rental) => {
+                                const book = rental.bookId || {};
+                                const due = new Date(rental.dueDate);
+                                const isOverdue = rental.status === 'Active' && due < today;
+
+                                return (
+                                  <div
+                                    key={rental._id}
+                                    className="py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-left"
+                                  >
+                                    <div className="flex items-center gap-3.5 min-w-0">
+                                      <div className="w-10 h-14 bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                                        {book.image ? (
+                                          <img
+                                            src={book.image}
+                                            alt={book.title}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="w-full h-full object-cover object-top"
+                                          />
+                                        ) : (
+                                          <BookOpen className="w-5 h-5 text-primary/70" />
+                                        )}
+                                      </div>
+
+                                      <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <h4 className="font-kids text-sm sm:text-base text-slate-800 font-bold truncate max-w-md">
+                                            {book.title || 'Deleted Book'}
+                                          </h4>
+                                          <span className={`kids-badge text-[10px] font-bold px-2 py-0.5 ${
+                                            rental.status === 'Returned'
+                                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                              : isOverdue
+                                                ? 'bg-red-50 border-red-200 text-red-700'
+                                                : 'bg-primary/10 border-primary/20 text-primary-dark'
+                                          }`}>
+                                            {rental.status === 'Returned' ? 'Returned' : isOverdue ? 'Overdue' : 'Active'}
+                                          </span>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] font-sans font-semibold text-slate-500">
+                                          <span>Borrowed: <strong className="text-slate-700">{formatDate(rental.borrowDate)}</strong></span>
+                                          <span>Due: <strong className={isOverdue ? 'text-red-600' : 'text-slate-700'}>{formatDate(rental.dueDate)}</strong></span>
+                                          {rental.status === 'Returned' && rental.returnDate && (
+                                            <span>Returned: <strong className="text-emerald-700">{formatDate(rental.returnDate)}</strong></span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="shrink-0 w-full md:w-auto">
+                                      {rental.status === 'Active' ? (
+                                        <button
+                                          onClick={() => handleConfirmReturn(rental._id, book.title, group.name)}
+                                          className="kids-btn-primary w-full md:w-auto px-3.5 py-2 md:py-1.5 text-xs bg-emerald-500 hover:bg-emerald-600 text-white font-kids shadow-xs inline-flex items-center justify-center gap-1.5"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                          Mark as Returned
+                                        </button>
+                                      ) : (
+                                        <span className="text-[11px] text-emerald-700 font-sans font-semibold">
+                                          Verified in inventory
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                         </div>

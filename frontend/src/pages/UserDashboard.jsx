@@ -24,6 +24,10 @@ const UserDashboard = () => {
 
   const activeRentals = rentals.filter((r) => r.status === 'Active');
   const borrowedCount = activeRentals.length;
+  const plan = user?.plan || '₹250 Plan';
+  const planLimit = plan === '₹100 Plan' ? 2 : plan === '₹150 Plan' ? 3 : plan === '₹200 Plan' ? 2 : plan === '₹400 Plan' ? 10 : 5;
+  const planPrice = plan === '₹100 Plan' ? 100 : plan === '₹150 Plan' ? 150 : plan === '₹200 Plan' ? 200 : plan === '₹400 Plan' ? 400 : 250;
+  const progressPercent = Math.min(100, Math.round((borrowedCount / planLimit) * 100));
 
   return (
     <div className="kids-clouds-pattern min-h-screen py-10 px-4 sm:px-6 lg:px-8">
@@ -44,7 +48,7 @@ const UserDashboard = () => {
             </p>
           </div>
           <div className="bg-primary bg-opacity-10 border border-primary-light/20 rounded-2xl p-5 flex flex-col items-center justify-center min-w-[200px] shadow-sm">
-            <span className="font-kids text-5xl text-primary-dark">{borrowedCount} / 5</span>
+            <span className="font-kids text-5xl text-primary-dark">{borrowedCount}</span>
             <span className="text-xs font-bold font-kids text-slate-400 mt-2 uppercase tracking-wide">Active Borrows</span>
           </div>
         </div>
@@ -89,24 +93,24 @@ const UserDashboard = () => {
             </h2>
             <div className="space-y-3 font-sans">
               <div className="bg-muted bg-opacity-40 p-4 rounded-2xl border border-slate-200/50 font-semibold text-slate-600">
-                <div className="text-base font-kids text-slate-700">5 Storybooks Plan</div>
-                <div className="text-secondary-dark font-extrabold text-xl mt-1">₹250 Flat Price</div>
+                <div className="text-base font-kids text-slate-700">{planLimit} Storybooks per Set ({plan})</div>
+                <div className="text-secondary-dark font-extrabold text-xl mt-1">₹{planPrice} Flat Price</div>
               </div>
               <div className="text-slate-450 text-xs font-semibold">
-                You can borrow up to 5 storybooks at a time. Return a book to borrow a new one!
+                Order up to {planLimit} storybooks per set. You can order another set anytime while borrowing your current books!
               </div>
             </div>
             
             {/* Progress bar */}
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-bold text-slate-400">
-                <span>Books Borrowed ({borrowedCount}/5)</span>
-                <span>{100 - (borrowedCount * 20)}% slots available</span>
+                <span>Currently Borrowed ({borrowedCount})</span>
+                <span>{planLimit} books / set</span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-3 border border-slate-100/50 overflow-hidden">
                 <div 
                   className="bg-primary h-full transition-all duration-300"
-                  style={{ width: `${borrowedCount * 20}%` }}
+                  style={{ width: `${progressPercent}%` }}
                 ></div>
               </div>
             </div>

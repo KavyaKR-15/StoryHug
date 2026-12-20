@@ -12,33 +12,33 @@ const { protect, isAdmin } = require('../middleware/auth');
 // @access  Private/Admin
 router.get('/users', protect, isAdmin, async (req, res) => {
   try {
-    // Find all users with role 'user'
-    const users = await User.find({ role: 'user' }).sort({ createdAt: -1 });
-    
-    // For each user, attach their active borrowed books
-    const usersWithBooks = await Promise.all(
-      users.map(async (user) => {
-        const activeRentals = await Rental.find({
-          userId: user._id,
-          status: 'Active'
-        }).populate('bookId', 'title');
-        
-        return {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          age: user.age,
-          address: user.address,
-          school: user.school,
-          standard: user.standard,
-          plan: user.plan || '₹250 Plan',
-          createdAt: user.createdAt,
-          borrowedBooks: activeRentals.map((r) => r.bookId ? r.bookId.title : 'Unknown Book')
-        };
-      })
-    );
-    
+    // Fetch users and all active rentals in parallel (eliminates N+1 queries)
+    const [users, activeRentals] = await Promise.all([
+      User.find({ role: 'user' }).select('-password').sort({ createdAt: -1 }).lean(),
+      Rental.find({ status: 'Active' }).populate('bookId', 'title').lean()
+    ]);
+
+    const booksByUser = new Map();
+    for (const rental of activeRentals) {
+      const uid = String(rental.userId);
+      if (!booksByUser.has(uid)) booksByUser.set(uid, []);
+      booksByUser.get(uid).push(rental.bookId ? rental.bookId.title : 'Unknown Book');
+    }
+
+    const usersWithBooks = users.map((user) => ({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      age: user.age,
+      address: user.address,
+      school: user.school,
+      standard: user.standard,
+      plan: user.plan || '₹250 Plan',
+      createdAt: user.createdAt,
+      borrowedBooks: booksByUser.get(String(user._id)) || []
+    }));
+
     res.json(usersWithBooks);
   } catch (error) {
     console.error(error);
@@ -75,7 +75,8 @@ router.get('/history', protect, async (req, res) => {
     const history = await History.find(query)
       .populate('userId', 'name email standard')
       .populate('bookId', 'title author category')
-      .sort({ date: -1 });
+      .sort({ date: -1 })
+      .lean();
       
     res.json(history);
   } catch (error) {
@@ -89,30 +90,49 @@ router.get('/history', protect, async (req, res) => {
 // @access  Private/Admin
 router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
   try {
-    // 📚 Total Books (different titles)
-    const totalBooks = await Book.countDocuments();
-    
-    // 👦 Total Users (excluding admins)
-    const totalUsers = await User.countDocuments({ role: 'user' });
-    
-    // 📖 Available Books (sum of availableCopies of active books)
-    const books = await Book.find({ status: 'active' });
-    const availableBooks = books.reduce((sum, book) => sum + book.availableCopies, 0);
-    
-    // 🔒 Borrowed Books (count of active rentals)
-    const borrowedBooks = await Rental.countDocuments({ status: 'Active' });
-    
-    // Find unique user IDs that have at least one rental record
-    const distinctUserIds = await Rental.distinct('userId');
-    // Find all users who are in this list and have role: 'user'
-    const borrowingUsers = await User.find({ _id: { $in: distinctUserIds }, role: 'user' });
-    const subscribedUsers = borrowingUsers.length;
+    const now = new Date();
+    const fiveDaysLater = new Date();
+    fiveDaysLater.setDate(now.getDate() + 5);
 
-    // 💰 Total Revenue
-    // Calculate total revenue from all active & completed orders, or fallback to subscription plan sums
-    const completedOrders = await Order.find({
-      status: { $in: ['RETURNED', 'BORROWED_ACTIVE', 'DELIVERED', 'RECEIVED', 'ORDER_CONFIRMED'] }
-    });
+    // Run independent stats queries in parallel for faster dashboard load
+    const [
+      totalBooks,
+      totalUsers,
+      books,
+      borrowedBooks,
+      distinctUserIds,
+      completedOrders,
+      dueSoon,
+      newOrders,
+      outForDelivery,
+      deliveredOrders,
+      completedRentals,
+      pendingReturns,
+      completedOrdersCount
+    ] = await Promise.all([
+      Book.countDocuments(),
+      User.countDocuments({ role: 'user' }),
+      Book.find({ status: 'active' }).select('availableCopies').lean(),
+      Rental.countDocuments({ status: 'Active' }),
+      Rental.distinct('userId'),
+      Order.find({
+        status: { $in: ['RETURNED', 'BORROWED_ACTIVE', 'DELIVERED', 'RECEIVED', 'ORDER_CONFIRMED'] }
+      }).select('totalAmount').lean(),
+      Rental.countDocuments({
+        status: 'Active',
+        dueDate: { $gte: now, $lte: fiveDaysLater }
+      }),
+      Order.countDocuments({ status: 'ORDER_PLACED' }),
+      Order.countDocuments({ status: 'OUT_FOR_DELIVERY' }),
+      Order.countDocuments({ status: 'DELIVERED' }),
+      Rental.countDocuments({ status: 'Returned' }),
+      Rental.countDocuments({ returnStatus: 'RETURN_REQUESTED' }),
+      Order.countDocuments({ status: { $in: ['RETURNED', 'BORROWED_ACTIVE'] } })
+    ]);
+
+    const availableBooks = books.reduce((sum, book) => sum + book.availableCopies, 0);
+    const borrowingUsers = await User.find({ _id: { $in: distinctUserIds }, role: 'user' }).select('plan').lean();
+    const subscribedUsers = borrowingUsers.length;
 
     const planPrices = {
       '₹100 Plan': 100,
@@ -131,25 +151,8 @@ router.get('/dashboard-stats', protect, isAdmin, async (req, res) => {
         totalRevenue += price;
       });
     }
-    
-    // ⏰ Due Soon (Active rentals where dueDate is within the next 5 days)
-    const now = new Date();
-    const fiveDaysLater = new Date();
-    fiveDaysLater.setDate(now.getDate() + 5);
-    
-    const dueSoon = await Rental.countDocuments({
-      status: 'Active',
-      dueDate: { $gte: now, $lte: fiveDaysLater }
-    });
 
-    // Order status counts
-    const newOrders = await Order.countDocuments({ status: 'ORDER_PLACED' });
-    const outForDelivery = await Order.countDocuments({ status: 'OUT_FOR_DELIVERY' });
-    const deliveredOrders = await Order.countDocuments({ status: 'DELIVERED' });
-    const activeRentals = await Rental.countDocuments({ status: 'Active' });
-    const completedRentals = await Rental.countDocuments({ status: 'Returned' });
-    const pendingReturns = await Rental.countDocuments({ returnStatus: 'RETURN_REQUESTED' });
-    const completedOrdersCount = await Order.countDocuments({ status: { $in: ['RETURNED', 'BORROWED_ACTIVE'] } });
+    const activeRentals = borrowedBooks;
 
     res.json({
       totalBooks,

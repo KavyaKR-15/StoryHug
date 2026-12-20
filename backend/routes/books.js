@@ -27,7 +27,7 @@ router.get('/books', protect, isAdmin, async (req, res) => {
       query.ageGroup = ageGroup;
     }
 
-    const books = await Book.find(query).sort({ createdAt: -1 });
+    const books = await Book.find(query).sort({ createdAt: -1 }).lean();
     res.json(books);
   } catch (error) {
     console.error(error);
@@ -59,7 +59,7 @@ router.get('/available-books', protect, async (req, res) => {
       query.ageGroup = ageGroup;
     }
 
-    const books = await Book.find(query).sort({ createdAt: -1 });
+    const books = await Book.find(query).sort({ createdAt: -1 }).lean();
     res.json(books);
   } catch (error) {
     console.error(error);

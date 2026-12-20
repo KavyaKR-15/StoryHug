@@ -64,6 +64,8 @@ const Home = () => {
               <img 
                 src={heroImg} 
                 alt="Kids reading cartoon illustration" 
+                fetchPriority="high"
+                decoding="async"
                 className="w-full h-auto bg-slate-50/50 rounded-2xl object-cover" 
               />
             </div>

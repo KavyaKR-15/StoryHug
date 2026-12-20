@@ -56,5 +56,9 @@ const RentalSchema = new mongoose.Schema({
   }
 });
 
+RentalSchema.index({ userId: 1, status: 1 });
+RentalSchema.index({ orderId: 1 });
+RentalSchema.index({ returnStatus: 1 });
+
 module.exports = mongoose.model('Rental', RentalSchema);
 

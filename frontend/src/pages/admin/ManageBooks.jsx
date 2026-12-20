@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Search, Plus, Edit2, Trash2, X, BookOpen, Check, HelpCircle } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, X, BookOpen, ChevronDown } from 'lucide-react';
+import BookTileCover from '../../components/BookTileCover';
 
 const ManageBooks = () => {
   const { api } = useAuth();
@@ -194,134 +195,121 @@ const ManageBooks = () => {
         )}
 
         {/* Search & Filter bar */}
-        <div className="kids-card bg-white p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-center border border-slate-100">
+        <div className="kids-card bg-white p-5 grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center border border-slate-200/80">
           <div className="relative md:col-span-6">
-            <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-              <Search className="w-5 h-5 stroke-[2.5]" />
+            <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 pointer-events-none">
+              <Search className="w-5 h-5 stroke-[2.2]" />
             </span>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search catalog by title, author..."
-              className="kids-input pl-12"
+              className="kids-input kids-input-with-icon pr-4 py-2.5 text-sm"
             />
           </div>
-          <div className="md:col-span-3">
+          <div className="relative md:col-span-3">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="kids-input appearance-none bg-white font-kids"
+              className="kids-input appearance-none bg-white font-sans font-semibold text-sm pl-4 pr-10 py-2.5 cursor-pointer"
             >
-              <option value="">All Categories 🎨</option>
+              <option value="">All Categories</option>
               {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
-          <div className="md:col-span-3">
+          <div className="relative md:col-span-3">
             <select
               value={ageGroup}
               onChange={(e) => setAgeGroup(e.target.value)}
-              className="kids-input appearance-none bg-white font-kids"
+              className="kids-input appearance-none bg-white font-sans font-semibold text-sm pl-4 pr-10 py-2.5 cursor-pointer"
             >
-              <option value="">All Ages 👦👧</option>
+              <option value="">All Ages</option>
               {ageGroups.map((a) => (
                 <option key={a} value={a}>{a}</option>
               ))}
             </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
-        {/* Catalog List */}
+        {/* Catalog Box Tile Grid (2 cols phone, 3 tablet, 4 laptop) */}
         {loading ? (
-          <div className="text-center py-20">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-primary mx-auto"></div>
-            <p className="font-kids text-lg text-slate-400 mt-4">Loading catalog index... ⏰</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-6 sm:gap-x-6 sm:gap-y-9">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="space-y-2.5 animate-pulse">
+                <div className="aspect-[2/3] rounded-xl bg-slate-200/80" />
+                <div className="space-y-1.5">
+                  <div className="h-3.5 bg-slate-200 rounded w-5/6" />
+                  <div className="h-3 bg-slate-100 rounded w-1/2" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : books.length === 0 ? (
-          <div className="kids-card bg-white p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
+          <div className="kids-card bg-white p-8 sm:p-12 text-center max-w-md mx-auto space-y-4 border border-slate-100">
             <span className="text-5xl">📖</span>
-            <h3 className="text-2xl text-slate-800 font-kids">No books registered</h3>
-            <p className="text-slate-400 font-semibold font-sans text-sm">
+            <h3 className="text-xl sm:text-2xl text-slate-800 font-kids">No books registered</h3>
+            <p className="text-slate-400 font-semibold font-sans text-xs sm:text-sm">
               There are no books currently stored matching these filter options. Click "Add New Book" to start!
             </p>
           </div>
         ) : (
-          <div className="kids-card bg-white overflow-hidden shadow-sm border border-slate-100">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100 text-left font-sans font-semibold text-slate-500">
-                <thead className="bg-slate-50 font-kids text-slate-700 text-xs border-b border-slate-100">
-                  <tr>
-                    <th scope="col" className="px-6 py-4">Book Details</th>
-                    <th scope="col" className="px-6 py-4">Category</th>
-                    <th scope="col" className="px-6 py-4">Age Group</th>
-                    <th scope="col" className="px-6 py-4 text-center">Available/Total</th>
-                    <th scope="col" className="px-6 py-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {books.map((book) => (
-                    <tr key={book._id} className="hover:bg-slate-50/50">
-                      
-                      {/* Details */}
-                      <td className="px-6 py-4 flex gap-3 items-center">
-                        <div className="w-10 h-14 bg-indigo-50 border border-slate-200 rounded-lg flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                          {book.image ? (
-                            <img src={book.image} alt={book.title} className="w-full h-full object-cover" />
-                          ) : (
-                            <BookOpen className="w-5 h-5 text-slate-300" />
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-kids text-slate-800 text-base font-semibold leading-tight line-clamp-1">
-                            {book.title}
-                          </div>
-                          <div className="text-slate-400 text-xs mt-0.5">By {book.author}</div>
-                        </div>
-                      </td>
+          <div className="space-y-4">
+            <p className="text-left font-sans text-xs font-bold uppercase tracking-wider text-slate-500 px-0.5">
+              <span className="text-slate-900 text-base font-kids mr-1">{books.length}</span>
+              {books.length === 1 ? 'book' : 'books'}
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-6 sm:gap-y-10">
+              {books.map((book) => (
+                <article key={book._id} className="group flex flex-col text-left">
+                  <BookTileCover book={book} />
 
-                      {/* Category */}
-                      <td className="px-6 py-4 font-kids text-slate-600">{book.category}</td>
-
-                      {/* Age Group */}
-                      <td className="px-6 py-4 text-xs font-kids">
-                        <span className="bg-rosePeach bg-opacity-25 text-rosePeach-dark px-2.5 py-0.5 rounded-full border border-rosePeach-light/30">
-                          {book.ageGroup}
+                  <div className="pt-2.5 sm:pt-3 flex flex-col flex-grow justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <h3
+                        className="font-sans text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug"
+                        title={book.title}
+                      >
+                        {book.title}
+                      </h3>
+                      <p className="font-sans text-[11px] font-medium text-slate-500 line-clamp-1" title={book.author}>
+                        {book.author}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11px] font-sans font-bold">
+                        <span className={book.availableCopies > 0 ? 'text-emerald-600' : 'text-red-500'}>
+                          {book.availableCopies}/{book.totalCopies} avail
                         </span>
-                      </td>
+                        <span className="text-slate-300">•</span>
+                        <span className="text-slate-500 font-semibold truncate">{book.ageGroup}</span>
+                      </div>
+                    </div>
 
-                      {/* Copies */}
-                      <td className="px-6 py-4 text-center text-sm font-bold text-slate-700">
-                        <span className={book.availableCopies > 0 ? 'text-emerald-500' : 'text-red-400'}>
-                          {book.availableCopies}
-                        </span>
-                        <span className="text-slate-300 font-normal mx-0.5">/</span>
-                        <span>{book.totalCopies}</span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-6 py-4 text-right space-x-2 shrink-0">
-                        <button
-                          onClick={() => handleOpenEdit(book)}
-                          className="p-2 border border-slate-100 bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-xl"
-                          title="Edit"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(book._id, book.title)}
-                          className="p-2 border border-slate-100 bg-red-50 hover:bg-red-100 text-red-500 rounded-xl"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(book)}
+                        className="flex-1 py-1.5 px-2.5 border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg font-kids text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                        title="Edit"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(book._id, book.title)}
+                        className="py-1.5 px-2.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg inline-flex items-center justify-center transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         )}
@@ -330,8 +318,8 @@ const ManageBooks = () => {
 
       {/* Book Add/Edit Form Overlay */}
       {showForm && (
-        <div className="fixed inset-0 bg-slate-900 bg-opacity-40 flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="kids-card bg-white max-w-lg w-full p-8 space-y-6 relative text-left border border-slate-100 shadow-xl">
+        <div className="fixed inset-0 bg-slate-900 bg-opacity-40 flex items-center justify-center p-3 sm:p-4 z-50">
+          <div className="kids-card bg-white max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 space-y-5 relative text-left border border-slate-100 shadow-xl">
             
             {/* Header */}
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -377,7 +365,7 @@ const ManageBooks = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Category */}
                 <div className="space-y-1">
                   <label className="block font-kids text-slate-600 text-sm">Category</label>

@@ -137,7 +137,8 @@ router.get('/admin/returns', protect, isAdmin, async (req, res) => {
       .populate('userId', 'name email standard')
       .populate('bookId', 'title author category image')
       .populate('orderId', 'orderId')
-      .sort({ returnRequestedDate: -1 });
+      .sort({ returnRequestedDate: -1 })
+      .lean();
 
     res.json(returnRequests);
   } catch (error) {
@@ -280,7 +281,8 @@ router.get('/rentals', protect, async (req, res) => {
     const rentals = await Rental.find(query)
       .populate('userId', 'name email standard address school phone')
       .populate('bookId', 'title author category image ageGroup totalCopies availableCopies')
-      .sort({ borrowDate: -1 });
+      .sort({ borrowDate: -1 })
+      .lean();
 
     res.json(rentals);
   } catch (error) {

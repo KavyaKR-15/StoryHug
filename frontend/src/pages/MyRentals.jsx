@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { BookOpen, Calendar, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Clock, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
+import BookTileCover from '../components/BookTileCover';
 
 const MyRentals = () => {
   const { api } = useAuth();
@@ -93,6 +94,16 @@ const MyRentals = () => {
           <div className="space-y-12">
             
             {/* Orders Section */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-sky-50/70 border border-sky-100 rounded-2xl px-4 sm:px-5 py-3.5 text-left">
+              <p className="font-sans text-xs font-semibold text-slate-600">
+                Want more stories? You can order another set of books even while borrowing your current set!
+              </p>
+              <Link to="/books" className="kids-btn-primary px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 shrink-0 w-full sm:w-auto">
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                Order Another Set
+              </Link>
+            </div>
+
             {activeOrders.length > 0 && (
               <div className="space-y-4">
                 <h2 className="text-2xl text-slate-800 font-kids text-left">My Book Orders 📦</h2>
@@ -148,75 +159,46 @@ const MyRentals = () => {
               </div>
             )}
 
-            {/* Active Shelf Section */}
+            {/* Active Shelf Section — frameless box tiles (2 cols phone, 3 tablet, 4 laptop) */}
             {activeRentals.length > 0 && (
               <div className="space-y-4">
-                <h2 className="text-2xl text-slate-800 font-kids text-left">My Active Bookshelf 📖</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <h2 className="text-xl sm:text-2xl text-slate-800 font-kids text-left">My Active Bookshelf</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-6 sm:gap-y-10">
                   {activeRentals.map((rental) => {
                     const book = rental.bookId || {};
                     const daysLeft = getDaysRemaining(rental.dueDate);
                     const isOverdue = daysLeft <= 0;
 
                     return (
-                      <div key={rental._id} className="card-hug bg-white p-6 text-left flex flex-col justify-between space-y-6 relative overflow-hidden border border-slate-100/60">
-                        
-                        {isOverdue && (
-                          <div className="absolute top-0 left-0 right-0 h-2 bg-destructive"></div>
-                        )}
+                      <article key={rental._id} className="group flex flex-col text-left">
+                        <BookTileCover book={book} />
 
-                        <div className="flex gap-4">
-                          <div className="w-24 h-32 border border-slate-200/50 rounded-2xl bg-indigo-50/30 flex items-center justify-center text-slate-700 shrink-0 overflow-hidden shadow-xs">
-                            {book.image ? (
-                              <img src={book.image} alt={book.title} className="w-full h-full object-cover" />
+                        <div className="pt-2.5 sm:pt-3 flex flex-col gap-1.5">
+                          <h3 className="font-sans text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug" title={book.title}>
+                            {book.title}
+                          </h3>
+                          <p className="font-sans text-[11px] font-medium text-slate-500 line-clamp-1">
+                            {book.author}
+                          </p>
+                          <p className="font-sans text-[10px] sm:text-[11px] font-semibold text-slate-500">
+                            Due: {formatDate(rental.dueDate)}
+                          </p>
+
+                          <div className="pt-0.5">
+                            {isOverdue ? (
+                              <span className="inline-flex items-center gap-1 text-destructive font-kids text-[11px] font-bold bg-red-50 px-2.5 py-0.5 border border-red-100 rounded-full">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                Overdue
+                              </span>
                             ) : (
-                              <BookOpen className="w-8 h-8 stroke-[2] text-primary" />
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-kids text-[11px] font-bold bg-emerald-50 px-2.5 py-0.5 border border-emerald-100 rounded-full">
+                                <Clock className="w-3.5 h-3.5 shrink-0" />
+                                {daysLeft} days left
+                              </span>
                             )}
                           </div>
-
-                          <div className="space-y-1.5 flex-grow">
-                            <span className="kids-badge text-xxs font-bold px-2 py-0.5 bg-slate-50 text-slate-400">
-                              {book.category}
-                            </span>
-                            <h3 className="text-xl text-slate-800 line-clamp-1 leading-snug font-kids" title={book.title}>
-                              {book.title}
-                            </h3>
-                            <p className="text-slate-400 font-bold font-sans text-xs">
-                              Author: {book.author}
-                            </p>
-
-                            <div className="pt-2 space-y-1 text-xs font-semibold font-sans text-slate-450">
-                              <div className="flex items-center gap-1.5">
-                                <Calendar className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                                <span>Borrowed: {formatDate(rental.borrowDate)}</span>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                                <span>Return Date: {formatDate(rental.dueDate)}</span>
-                              </div>
-                            </div>
-                          </div>
                         </div>
-
-                        <div className="border-t border-slate-100 pt-4 flex justify-between items-center gap-2">
-                          {isOverdue ? (
-                            <div className="flex items-center gap-1 text-destructive font-kids text-xs font-bold bg-red-50 px-2.5 py-1 border border-red-100 rounded-full">
-                              <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
-                              <span>Overdue! ⏰</span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-1 text-emerald-600 font-kids text-xs font-bold bg-emerald-50 px-2.5 py-1 border border-emerald-100 rounded-full">
-                              <Clock className="w-4 h-4 text-emerald-500 shrink-0" />
-                              <span>{daysLeft} days remaining</span>
-                            </div>
-                          )}
-
-                          <span className="text-[11px] font-sans font-semibold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-full border border-slate-100">
-                            Return verified by Admin
-                          </span>
-                        </div>
-
-                      </div>
+                      </article>
                     );
                   })}
                 </div>

@@ -25,53 +25,33 @@ router.post('/orders', protect, async (req, res) => {
     const { bookIds, deliveryAddress, rentalDuration = 30 } = req.body;
 
     // Fetch user and plan details
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).lean();
     const plan = user?.plan || '₹250 Plan';
-    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹400 Plan' ? 10 : 5));
+    const planLimit = plan === '₹100 Plan' ? 2 : (plan === '₹150 Plan' ? 3 : (plan === '₹200 Plan' ? 2 : (plan === '₹400 Plan' ? 10 : 5)));
     const planPrices = {
       '₹100 Plan': 100,
       '₹150 Plan': 150,
+      '₹200 Plan': 200,
       '₹250 Plan': 250,
       '₹400 Plan': 400
     };
     const totalAmount = planPrices[plan] || 250;
 
-    // 1. Validation
+    // 1. Validation (limit applies per order set so users can order another set while borrowing one)
     if (!bookIds || !Array.isArray(bookIds) || bookIds.length === 0) {
       return res.status(400).json({ message: 'Please select at least one book to order.' });
     }
-    if (bookIds.length > planLimit) {
-      return res.status(400).json({ message: `You can order up to ${planLimit} books at a time under the ${plan}.` });
+    const uniqueBookIds = [...new Set(bookIds.map(String))];
+    if (uniqueBookIds.length > planLimit) {
+      return res.status(400).json({ message: `You can order up to ${planLimit} books per set under the ${plan}.` });
     }
     if (!deliveryAddress) {
       return res.status(400).json({ message: 'Delivery address is required.' });
     }
 
-    // 2. Check user active borrows limit (Active rentals + pending orders combined <= planLimit)
-    const activeRentalsCount = await Rental.countDocuments({
-      userId: req.user._id,
-      status: 'Active'
-    });
-
-    const pendingOrders = await Order.find({
-      userId: req.user._id,
-      status: { $in: ['ORDER_PLACED', 'ORDER_CONFIRMED', 'OUT_FOR_DELIVERY'] }
-    });
-
-    let pendingBooksCount = 0;
-    pendingOrders.forEach(o => {
-      pendingBooksCount += o.books.length;
-    });
-
-    if (activeRentalsCount + pendingBooksCount + bookIds.length > planLimit) {
-      return res.status(400).json({
-        message: `Package limit reached. You have ${activeRentalsCount} active rentals and ${pendingBooksCount} books in pending orders. You cannot exceed ${planLimit} books total under the ${plan}.`
-      });
-    }
-
-    // 3. Retrieve book details and verify active status
-    const books = await Book.find({ _id: { $in: bookIds } });
-    if (books.length !== bookIds.length) {
+    // 2. Retrieve book details and verify active status
+    const books = await Book.find({ _id: { $in: uniqueBookIds } }).lean();
+    if (books.length !== uniqueBookIds.length) {
       return res.status(404).json({ message: 'One or more selected books could not be found.' });
     }
 
@@ -167,42 +147,52 @@ router.get('/orders', protect, async (req, res) => {
     const orders = await Order.find(query)
       .populate('userId', 'name email standard address school phone')
       .populate('books.bookId', 'title author category image availableCopies totalCopies')
-      .sort({ orderDate: -1 });
+      .sort({ orderDate: -1 })
+      .lean();
 
-    // Auto-heal DELIVERED / BORROWED_ACTIVE orders if dates are missing
-    for (const order of orders) {
-      if (['DELIVERED', 'BORROWED_ACTIVE'].includes(order.status) && (!order.borrowingStartDate || !order.borrowingEndDate)) {
+    // Auto-heal DELIVERED / BORROWED_ACTIVE orders only when dates are missing
+    const ordersToHeal = orders.filter(
+      o => ['DELIVERED', 'BORROWED_ACTIVE'].includes(o.status) && (!o.borrowingStartDate || !o.borrowingEndDate)
+    );
+
+    if (ordersToHeal.length > 0) {
+      await Promise.all(ordersToHeal.map(async (order) => {
         const start = order.receivedAt || order.orderDate || new Date();
         const due = new Date(new Date(start).getTime() + (order.rentalDuration || 30) * 86400000);
         order.borrowingStartDate = start;
         order.borrowingEndDate = due;
         if (!order.receivedAt) order.receivedAt = start;
-        await order.save();
+
+        await Order.updateOne(
+          { _id: order._id },
+          { $set: { borrowingStartDate: start, borrowingEndDate: due, receivedAt: order.receivedAt } }
+        );
 
         const rentalsCount = await Rental.countDocuments({ orderId: order._id });
         if (rentalsCount === 0) {
-          for (const item of order.books) {
-            const rental = new Rental({
-              userId: order.userId?._id || order.userId,
-              bookId: item.bookId?._id || item.bookId,
-              orderId: order._id,
-              packageAmount: order.totalAmount || 250,
-              numberOfBooks: 1,
-              borrowDate: start,
-              dueDate: due,
-              status: 'Active'
-            });
-            await rental.save();
-
-            await History.create({
-              userId: order.userId?._id || order.userId,
-              bookId: item.bookId?._id || item.bookId,
-              action: 'Borrowed',
-              date: start
-            });
-          }
+          const userId = order.userId?._id || order.userId;
+          const rentalDocs = order.books.map(item => ({
+            userId,
+            bookId: item.bookId?._id || item.bookId,
+            orderId: order._id,
+            packageAmount: order.totalAmount || 250,
+            numberOfBooks: 1,
+            borrowDate: start,
+            dueDate: due,
+            status: 'Active'
+          }));
+          const historyDocs = order.books.map(item => ({
+            userId,
+            bookId: item.bookId?._id || item.bookId,
+            action: 'Borrowed',
+            date: start
+          }));
+          await Promise.all([
+            Rental.insertMany(rentalDocs),
+            History.insertMany(historyDocs)
+          ]);
         }
-      }
+      }));
     }
 
     res.json(orders);
