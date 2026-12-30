@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Mail, Lock, Sparkles, BookOpen } from 'lucide-react';
 
 const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -25,7 +27,7 @@ const Login = () => {
       if (userInfo.role === 'admin') {
         navigate('/admin/dashboard');
       } else {
-        navigate('/dashboard');
+        navigate(redirectTo);
       }
     } catch (err) {
       setErrorMsg(err.message || 'Login failed. Please check your credentials.');
@@ -115,6 +117,7 @@ const Login = () => {
 
             <Link
               to="/register"
+              state={location.state}
               className="kids-btn-outline w-full text-lg py-3.5 bg-white hover:bg-slate-50 text-slate-600 text-center"
             >
               Create Account (Join) ✨

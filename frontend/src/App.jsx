@@ -84,6 +84,7 @@ function App() {
             {/* Public Routes */}
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<About />} />
+            <Route path="/books" element={<AvailableBooks />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin-login" element={<AdminLogin />} />
@@ -94,14 +95,6 @@ function App() {
               element={
                 <PrivateRoute>
                   <UserDashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="/books"
-              element={
-                <PrivateRoute>
-                  <AvailableBooks />
                 </PrivateRoute>
               }
             />

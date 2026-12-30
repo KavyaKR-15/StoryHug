@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Search, BookOpen, AlertCircle, CheckCircle, ChevronDown } from 'lucide-react';
+import { Search, BookOpen, AlertCircle, CheckCircle, ChevronDown, Lock, X } from 'lucide-react';
 import BookTileCover from '../components/BookTileCover';
 
 const PLAN_CONFIG = {
@@ -44,7 +45,7 @@ const CATEGORIES_LIST = [
 const AGE_GROUPS_LIST = ['3-5 years', '6-8 years', '9-12 years', 'Teens'];
 
 const AvailableBooks = () => {
-  const { api, user } = useAuth();
+  const { api, user, isAdmin } = useAuth();
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -56,6 +57,9 @@ const AvailableBooks = () => {
   const [showCheckout, setShowCheckout] = useState(false);
   const [address, setAddress] = useState(user?.address || '');
   const [submitting, setSubmitting] = useState(false);
+
+  // Guest Login Prompt Modal State
+  const [loginPromptBook, setLoginPromptBook] = useState(null);
 
   // Notifications
   const [toastMsg, setToastMsg] = useState(null);
@@ -104,6 +108,16 @@ const AvailableBooks = () => {
   };
 
   const handleSelectBook = (book) => {
+    if (!user) {
+      setLoginPromptBook(book);
+      return;
+    }
+
+    if (isAdmin) {
+      showToast('Switch to a reader account to rent books.', 'error');
+      return;
+    }
+
     if (selectedBooks.some(b => b._id === book._id)) {
       setSelectedBooks(prev => prev.filter(b => b._id !== book._id));
     } else {
@@ -149,9 +163,39 @@ const AvailableBooks = () => {
           <span className="kids-badge bg-secondary bg-opacity-15 text-secondary-dark">Explore Stories</span>
           <h1 className="text-2xl sm:text-4xl text-slate-800 font-kids">Available Books in Library</h1>
           <p className="text-slate-500 font-semibold font-sans text-xs sm:text-sm max-w-2xl mx-auto">
-            Select up to {planLimit} books per set. You can also order another set anytime while borrowing a current set.
+            {user
+              ? `Select up to ${planLimit} books per set. You can also order another set anytime while borrowing a current set.`
+              : 'Browse our complete collection freely! Log in or create an account when you are ready to rent.'}
           </p>
         </div>
+
+        {/* Guest Notice Banner */}
+        {!user && (
+          <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+            <div className="flex items-center gap-2.5 text-slate-700">
+              <Lock className="w-4 h-4 text-primary shrink-0" />
+              <p className="font-sans text-xs sm:text-sm font-semibold">
+                You are browsing as a guest. Log in or sign up to select and rent books.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/login"
+                state={{ from: '/books' }}
+                className="kids-btn-primary px-4 py-2 text-xs flex-1 sm:flex-none"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/register"
+                state={{ from: '/books' }}
+                className="kids-btn-outline px-4 py-2 text-xs flex-1 sm:flex-none"
+              >
+                Sign Up
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Floating toast notification */}
         {toastMsg && (
@@ -301,20 +345,24 @@ const AvailableBooks = () => {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectBook(book);
-                      }}
-                      className={`w-full py-2 sm:py-1.5 px-3 rounded-lg font-kids text-xs font-semibold transition-colors mt-1 ${
-                        isSelected
-                          ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
-                          : 'bg-primary hover:bg-primary-dark text-white'
-                      }`}
-                    >
-                      {isSelected ? 'Selected' : 'Select Book'}
-                    </button>
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectBook(book);
+                        }}
+                        className={`w-full py-2 sm:py-1.5 px-3 rounded-lg font-kids text-xs font-semibold transition-colors mt-1 ${
+                          !user
+                            ? 'bg-primary/90 hover:bg-primary text-white'
+                            : isSelected
+                              ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
+                              : 'bg-primary hover:bg-primary-dark text-white'
+                        }`}
+                      >
+                        {!user ? 'Login to Rent' : isSelected ? 'Selected' : 'Select Book'}
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -324,8 +372,64 @@ const AvailableBooks = () => {
 
       </div>
 
+      {/* Login Required Modal for Guests */}
+      {loginPromptBook && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-sm"
+          onClick={() => setLoginPromptBook(null)}
+        >
+          <div
+            className="bg-white rounded-3xl p-5 sm:p-7 max-w-sm w-full border border-slate-100 shadow-2xl relative flex flex-col space-y-5 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLoginPromptBook(null)}
+              className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-24 mx-auto">
+              <BookTileCover book={loginPromptBook} />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary-dark font-kids text-xs font-bold">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Login Required</span>
+              </div>
+              <h3 className="text-xl text-slate-800 font-kids line-clamp-2">
+                {loginPromptBook.title}
+              </h3>
+              <p className="text-slate-500 font-sans font-semibold text-xs leading-relaxed">
+                Please log in or create an account to rent this book and build your reading set.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Link
+                to="/login"
+                state={{ from: '/books' }}
+                className="kids-btn-primary flex-1 py-2.5 text-sm"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/register"
+                state={{ from: '/books' }}
+                className="kids-btn-outline flex-1 py-2.5 text-sm"
+              >
+                Sign Up
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Checkout Bag */}
-      {selectedBooks.length > 0 && (
+      {user && !isAdmin && selectedBooks.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-2xl py-3 px-4 sm:px-6 z-40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
             <span className="text-xl sm:text-2xl shrink-0">🎒</span>

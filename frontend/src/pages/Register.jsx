@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { User, Mail, Lock, Phone, MapPin, School, GraduationCap, Award } from 'lucide-react';
 
 const Register = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/dashboard';
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -43,7 +45,7 @@ const Register = () => {
     setLoading(true);
     try {
       await register(formData);
-      navigate('/dashboard');
+      navigate(redirectTo);
     } catch (err) {
       setErrorMsg(err.message || 'Registration failed. Email might already be taken.');
     } finally {
@@ -250,7 +252,7 @@ const Register = () => {
 
             <p className="text-center font-sans font-semibold text-slate-400 text-sm">
               Already have an account?{' '}
-              <Link to="/login" className="text-primary hover:underline font-kids">
+              <Link to="/login" state={location.state} className="text-primary hover:underline font-kids">
                 Log In here
               </Link>
             </p>

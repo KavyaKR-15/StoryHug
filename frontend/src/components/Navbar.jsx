@@ -173,6 +173,7 @@ const Navbar = () => {
             {!user && (
               <>
                 <Link to="/" className={linkClass('/')}>Home</Link>
+                <Link to="/books" className={linkClass('/books')}>Books</Link>
                 <Link to="/about" className={linkClass('/about')}>About</Link>
                 <Link to="/login" className={linkClass('/login')}>Login</Link>
                 <Link to="/register" className="kids-btn-secondary px-5 py-2 text-sm ml-2">Join</Link>
@@ -251,6 +252,7 @@ const Navbar = () => {
           {!user && (
             <>
               <Link to="/" onClick={() => setIsOpen(false)} className="text-center font-kids py-2 text-slate-600 hover:bg-slate-50 rounded-xl">Home</Link>
+              <Link to="/books" onClick={() => setIsOpen(false)} className="text-center font-kids py-2 text-slate-600 hover:bg-slate-50 rounded-xl">Books</Link>
               <Link to="/about" onClick={() => setIsOpen(false)} className="text-center font-kids py-2 text-slate-600 hover:bg-slate-50 rounded-xl">About</Link>
               <Link to="/login" onClick={() => setIsOpen(false)} className="text-center font-kids py-2 text-slate-600 hover:bg-slate-50 rounded-xl">Login</Link>
               <Link to="/register" onClick={() => setIsOpen(false)} className="kids-btn-secondary w-full text-center">Join</Link>

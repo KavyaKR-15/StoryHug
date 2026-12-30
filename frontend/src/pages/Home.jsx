@@ -49,7 +49,7 @@ const Home = () => {
               <Link to="/register" className="kids-btn-primary px-8 py-4 text-lg bg-primary hover:bg-primary-light">
                 Start Reading 📚
               </Link>
-              <Link to="/login" className="kids-btn-outline px-8 py-4 text-lg bg-white border border-slate-200">
+              <Link to="/books" className="kids-btn-outline px-8 py-4 text-lg bg-white border border-slate-200">
                 Browse Books
               </Link>
             </div>

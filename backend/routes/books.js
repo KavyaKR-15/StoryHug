@@ -36,9 +36,9 @@ router.get('/books', protect, isAdmin, async (req, res) => {
 });
 
 // @route   GET /available-books
-// @desc    Get only available books (availableCopies > 0)
-// @access  Private (or Public)
-router.get('/available-books', protect, async (req, res) => {
+// @desc    Get only available books (availableCopies > 0) — viewable before login
+// @access  Public
+router.get('/available-books', async (req, res) => {
   try {
     const { search, category, ageGroup } = req.query;
     let query = { availableCopies: { $gt: 0 }, status: 'active' };
